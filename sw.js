@@ -1,5 +1,5 @@
 
-const CACHE = 'midad-pwa-v4-8-pages-3';
+const CACHE = 'midad-pwa-v4-8-pages-4';
 
 const SHELL = [
   './',
