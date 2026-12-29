@@ -1970,6 +1970,7 @@ function softDelete48(type,item,extra){
 function softDeleteProject48(id){
  const s=data.stories.find(function(x){return x.id===id});if(!s)return;
  if(!confirm('سينتقل المشروع وكل ملفاته المرتبطة إلى سلة المحذوفات، ويمكن استعادته لاحقاً. هل تريد المتابعة؟'))return;
+ flushPendingSave();
  const drafts=data.drafts.filter(function(x){return x.storyId===id}),draftIds=drafts.map(function(x){return x.id}),payload={
   story:s,chapters:data.chapters.filter(function(x){return x.storyId===id}),characters:data.characters.filter(function(x){return x.storyId===id}),
   worldNotes:data.worldNotes.filter(function(x){return x.storyId===id}),drafts:drafts,scenes:data.scenes.filter(function(x){return x.storyId===id}),
@@ -1982,6 +1983,14 @@ function softDeleteProject48(id){
  data.stories=data.stories.filter(function(x){return x.id!==id});
  ['chapters','characters','worldNotes','drafts','scenes','continuityFacts','timelineEvents','storyRelationships'].forEach(function(k){data[k]=data[k].filter(function(x){return x.storyId!==id})});
  draftIds.forEach(function(did){delete data.draftHistory[did]});
+ // Never leave the editor pointing at a draft that has just moved into the trash.
+ if(draftIds.includes(activeDraftId)){
+  activeDraftId=data.drafts[0]?.id||null;
+  ensureDraft();
+  openDraft(activeDraftId);
+ }else{
+  renderDraftSelect();
+ }
  if(activeStoryId===id){activeStoryId=null;$('storyWorkspace').style.display='none';$('storyIndex').style.display='block'}
  save();renderStories();renderHome();renderTrash48();toast('نُقل المشروع وملفاته إلى سلة المحذوفات');
 }
@@ -2008,7 +2017,7 @@ function restoreTrash48(id){
   if(entry.type==='chapter'&&p.extra&&Array.isArray(p.extra.linkedDraftIds))data.drafts.forEach(function(d){if(p.extra.linkedDraftIds.includes(d.id))d.chapterId=p.item.id});
  }
  data.trash=data.trash.filter(function(x){return x.id!==id});
- save();renderTrash48();renderStories();renderHome();renderStoryWorkspace();toast('تمت استعادة العنصر');
+ save();renderTrash48();renderStories();renderHome();renderStoryWorkspace();renderDraftSelect();toast('تمت استعادة العنصر');
 }
 function renderTrash48(){
  const box=$('trashList48');if(!box)return;
