@@ -1749,6 +1749,379 @@ renderFeatureToggles();applyFeatureVisibility();renderLiteraryExamples();
 
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));}
 
+
+/* MIDAD_48_DEEP_PATCH — incremental update; keeps midad_app_data_v2 */
+document.title='مِداد 4.8 — مساحة الكتابة والحياة';
+const midad48Style=document.createElement('style');
+midad48Style.id='midad48Styles';
+midad48Style.textContent=
+'.project-tabs48{display:flex;gap:7px;overflow-x:auto;flex-wrap:nowrap;padding:3px 1px 9px;margin:12px 0 14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}'+
+'.project-tabs48 .tab-btn{flex:0 0 auto;white-space:nowrap}'+
+'.project-stat-grid48{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}'+
+'.project-stat48{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}'+
+'.project-stat48 b{display:block;font-size:20px;line-height:1.4}'+
+'.project-stat48 span,.trash-meta48{font-size:10px;color:var(--muted)}'+
+'.project-list-row48{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}'+
+'.project-worktype48{display:inline-flex;margin-inline-start:5px;padding:2px 7px;border-radius:99px;background:var(--accent2);font-size:10px;color:var(--ink)}'+
+'.project-needs-review48{display:inline-flex;margin-inline-start:5px;padding:2px 7px;border-radius:99px;background:#f4e6cd;color:#765322;font-size:10px}'+
+'.trash-card48{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px;min-width:0}'+
+'.trash-card48 h3{font-size:13px;margin:0 0 4px}'+
+'.editor-find48{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel2)}'+
+'.editor-find48 input{width:100%;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px}'+
+'.editor-find48 .actions{margin:0;grid-column:1/-1}'+
+'.project-empty48{border:1px dashed var(--line);border-radius:12px;padding:15px;text-align:center;color:var(--muted);font-size:12px}'+
+'@media(max-width:700px){.project-stat-grid48{grid-template-columns:repeat(2,minmax(0,1fr))}.editor-find48{grid-template-columns:1fr}.project-tabs48{margin-inline:-2px}.project-stat48 b{font-size:18px}}';
+document.head.appendChild(midad48Style);
+
+const midad48Genres=['غير محدد','فانتازيا','نفسي','دراما','خيال علمي','مغامرة','رعب','غموض','واقعي','فلسفي','تاريخي','اجتماعي','أخرى'];
+data.stories=Array.isArray(data.stories)?data.stories:[];
+let midad48Migrated=false;
+data.stories.forEach(function(story){
+ if(!story||typeof story!=='object')return;
+ if(!story.workType){
+  if(story.genre==='رواية'||story.genre==='قصة قصيرة'){story.workType=story.genre;story.genre='غير محدد'}
+  else{story.workType='قصة قصيرة';story.workTypeNeedsReview=true}
+  midad48Migrated=true;
+ }
+ if(!story.genre){story.genre='غير محدد';midad48Migrated=true}
+});
+data.trash=Array.isArray(data.trash)?data.trash:[];
+data.timelineEvents=Array.isArray(data.timelineEvents)?data.timelineEvents:[];
+data.storyRelationships=Array.isArray(data.storyRelationships)?data.storyRelationships:[];
+data.scenes=Array.isArray(data.scenes)?data.scenes:[];
+data.continuityFacts=Array.isArray(data.continuityFacts)?data.continuityFacts:[];
+data.draftHistory=data.draftHistory&&typeof data.draftHistory==='object'?data.draftHistory:{};
+if(midad48Migrated)save();
+
+const storyHeading48=document.querySelector('#view-stories #storyIndex .section-head h2');
+if(storyHeading48)storyHeading48.textContent='مشروع أدبي جديد';
+const storyGenre48=$('storyGenre');
+if(storyGenre48){
+ const genreField48=storyGenre48.closest('.field');
+ if(genreField48){
+  const label48=genreField48.querySelector('label');
+  if(label48)label48.textContent='التصنيف الأدبي';
+  if(!$('storyWorkType'))genreField48.parentElement.insertAdjacentHTML('beforebegin','<div class="field"><label for="storyWorkType">نوع العمل</label><select id="storyWorkType"><option value="قصة قصيرة">قصة قصيرة</option><option value="رواية">رواية</option></select></div>');
+ }
+ storyGenre48.innerHTML=midad48Genres.map(function(g){return '<option value="'+esc(g)+'">'+esc(g)+'</option>'}).join('');
+ storyGenre48.value='غير محدد';
+}
+document.querySelectorAll('#sideNav [data-view="stories"]').forEach(function(b){b.innerHTML='<span class="ico">▤</span>المشاريع الأدبية'});
+document.querySelectorAll('#mobileNav [data-view="stories"]').forEach(function(b){const label=b.querySelector('b');if(label)label.textContent='مشاريع'});
+
+function renderStories48(){
+ const q=($('storyFilter')?.value||'').trim().toLocaleLowerCase();
+ const items=data.stories.filter(function(s){return [s.title,s.workType,s.genre,s.status,s.summary,s.theme].join(' ').toLocaleLowerCase().includes(q)});
+ if($('storyCount'))$('storyCount').textContent=data.stories.length+' مشروع';
+ if(!$('storyList'))return;
+ $('storyList').innerHTML=items.length?items.map(function(s){
+  const review=s.workTypeNeedsReview?'<span class="project-needs-review48">راجع نوع العمل</span>':'';
+  return '<div class="item-card"><div class="project-list-row48"><h3>'+esc(s.title||'مشروع بلا عنوان')+'</h3><span class="project-worktype48">'+esc(s.workType||'قصة قصيرة')+'</span></div><div class="item-meta">'+esc(s.genre||'غير محدد')+' · '+esc(s.status||'فكرة أولية')+review+'</div><p>'+esc(s.summary||'لا يوجد ملخص بعد.')+'</p><div class="actions"><button class="mini" data-open-story="'+esc(s.id)+'">فتح المشروع</button><button class="mini" data-delete-story="'+esc(s.id)+'">نقل إلى سلة المحذوفات</button></div></div>';
+ }).join(''):'<div class="empty" style="grid-column:1/-1">لا توجد مشاريع مطابقة. أنشئ مشروعاً جديداً.</div>';
+}
+renderStories=renderStories48;
+
+const storyIndex48=$('storyIndex');
+if(storyIndex48)storyIndex48.addEventListener('click',function(e){
+ const createButton=e.target.closest('#addStory');if(!createButton)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const title=$('storyTitle')?.value.trim();if(!title)return toast('اكتب اسم المشروع');
+ const story={id:uid(),title:title,workType:$('storyWorkType')?.value||'قصة قصيرة',genre:$('storyGenre')?.value||'غير محدد',status:$('storyStatus')?.value||'فكرة أولية',summary:$('storySummary')?.value.trim()||'',theme:$('storyTheme')?.value.trim()||'',notes:'',created:new Date().toISOString(),updated:new Date().toISOString()};
+ data.stories.unshift(story);
+ ['storyTitle','storySummary','storyTheme'].forEach(function(id){if($(id))$(id).value=''});
+ if($('storyGenre'))$('storyGenre').value='غير محدد';
+ if($('storyWorkType'))$('storyWorkType').value='قصة قصيرة';
+ save();renderStories();renderHome();openStory(story.id);setStoryTab48('overview');toast('تم إنشاء المشروع');
+},true);
+
+let activeStoryTab48='overview';
+const workspace48=$('storyWorkspace');
+const tabRow48=workspace48?.querySelector('.tab-row');
+if(!workspace48||!tabRow48)throw new Error('تعذر العثور على مساحة المشروع الحالية؛ أوقف التحديث.');
+tabRow48.classList.add('project-tabs48');
+tabRow48.innerHTML=
+ '<button class="tab-btn active" type="button" data-story-tab="overview">نظرة عامة</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="manuscripts">المخطوطات</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="chapters">الفصول</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="scenes">المشاهد</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="characters">الشخصيات</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="world">العالم</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="timeline">الخط الزمني</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="relationships">العلاقات</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="continuity">الاستمرارية</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="notes">ملاحظات</button>'+
+ '<button class="tab-btn" type="button" data-story-tab="settings">إعدادات المشروع</button>';
+
+function ensurePanel48(id,html){if(!$(id))workspace48.insertAdjacentHTML('beforeend',html)}
+ensurePanel48('storyTab-overview','<div id="storyTab-overview" class="project-panel48"><div class="card"><div class="section-head"><div><h2>ملخص المشروع</h2><p>نظرة سريعة على تقدّم العمل والملفات المرتبطة به.</p></div></div><div id="projectOverviewStats48" class="project-stat-grid48"></div><div id="projectOverviewDrafts48" class="list"></div></div></div>');
+ensurePanel48('storyTab-manuscripts','<div id="storyTab-manuscripts" class="project-panel48"><div class="card"><div class="section-head"><div><h2>مخطوطات المشروع</h2><p>كل المسودات المرتبطة بهذا المشروع.</p></div><button class="btn small" id="newProjectDraft48" type="button">＋ مسودة جديدة</button></div><div id="projectManuscripts48" class="list"></div></div></div>');
+ensurePanel48('storyTab-scenes','<div id="storyTab-scenes" class="project-panel48"><div class="card"><div class="section-head"><div><h2>المشاهد</h2><p>قسّم الفصول إلى مشاهد وحدد وظيفة كل مشهد والعائق والتحول.</p></div></div></div></div>');
+ensurePanel48('storyTab-timeline','<div id="storyTab-timeline" class="project-panel48"><div class="card"><div class="section-head"><div><h2>الخط الزمني</h2><p>رتّب الأحداث بحسب زمن وقوعها داخل عالم القصة.</p></div><button class="btn small" id="addTimeline48" type="button">＋ حدث</button></div><div id="projectTimeline48" class="list"></div></div></div>');
+ensurePanel48('storyTab-relationships','<div id="storyTab-relationships" class="project-panel48"><div class="card"><div class="section-head"><div><h2>شبكة العلاقات</h2><p>سجّل طبيعة العلاقة والتحولات والتوترات بين الشخصيات.</p></div><button class="btn small" id="addRelationship48" type="button">＋ علاقة</button></div><div id="projectRelationships48" class="grid two"></div></div></div>');
+ensurePanel48('storyTab-settings','<div id="storyTab-settings" class="project-panel48"><div class="card"><div class="section-head"><div><h2>بيانات المشروع</h2><p>نوع العمل منفصل عن التصنيف الأدبي.</p></div><button class="btn small" id="editProjectSettings48" type="button">تعديل البيانات</button></div><div id="projectSettingsSummary48" class="list"></div></div></div>');
+ensurePanel48('storyTab-continuity','<div id="storyTab-continuity" class="project-panel48"><div class="card"><div class="section-head"><div><h2>دفتر الحقائق الثابتة</h2><p>سجّل ما يجب ألا يتغير في الشخصيات والعالم.</p></div><button class="btn small" id="addContinuityFact" type="button">＋ حقيقة ثابتة</button></div><div id="continuityFactList" class="list"></div><div class="row" style="margin-top:12px"><button class="btn" id="runContinuityCheck" type="button">افحص الاستمرارية</button></div><div id="continuityResults" class="definition"></div></div></div>');
+const scenePlanner48=$('scenePlannerPanel');
+if(scenePlanner48){const sceneCard48=$('storyTab-scenes')?.querySelector('.card');if(sceneCard48){sceneCard48.appendChild(scenePlanner48);scenePlanner48.style.display=''}}
+
+function projectStory48(){return data.stories.find(function(s){return s.id===activeStoryId})||null}
+function renderProjectOverview48(){
+ const s=projectStory48(),stats=$('projectOverviewStats48'),box=$('projectOverviewDrafts48');if(!s||!stats||!box)return;
+ const drafts=data.drafts.filter(function(d){return d.storyId===s.id}),words=drafts.reduce(function(n,d){return n+countWords(d.body||'')},0);
+ const values=[['المسودات',drafts.length],['الكلمات',words.toLocaleString('ar-IQ')],['الفصول',storyChapters(s.id).length],['المشاهد',data.scenes.filter(function(x){return x.storyId===s.id}).length],['الشخصيات',storyCharacters(s.id).length],['مراجع العالم',storyWorld(s.id).length],['الأحداث',data.timelineEvents.filter(function(x){return x.storyId===s.id}).length],['العلاقات',data.storyRelationships.filter(function(x){return x.storyId===s.id}).length]];
+ stats.innerHTML=values.map(function(v){return '<div class="project-stat48"><b>'+v[1]+'</b><span>'+v[0]+'</span></div>'}).join('');
+ const latest=drafts.slice().sort(function(a,b){return String(b.updated||'').localeCompare(String(a.updated||''))}).slice(0,5);
+ box.innerHTML=latest.length?'<div class="section-head"><div><h3>آخر المسودات</h3><p>الأحدث تعديلاً أولاً.</p></div></div>'+latest.map(function(d){return '<div class="item-card"><div class="project-list-row48"><b>'+esc(d.title||'مسودة بلا عنوان')+'</b><span class="pill">'+countWords(d.body||'')+' كلمة</span></div><p>'+esc((d.body||'').slice(0,150))+'</p><div class="actions"><button class="mini" data-open-project-draft48="'+esc(d.id)+'">فتح المسودة</button></div></div>'}).join(''):'<div class="project-empty48">لا توجد مسودات مرتبطة بالمشروع. أنشئ أول مخطوطة من تبويب «المخطوطات».</div>';
+}
+function renderProjectManuscripts48(){
+ const s=projectStory48(),box=$('projectManuscripts48');if(!s||!box)return;
+ const drafts=data.drafts.filter(function(d){return d.storyId===s.id}).sort(function(a,b){return String(b.updated||'').localeCompare(String(a.updated||''))});
+ box.innerHTML=drafts.length?drafts.map(function(d){const chapter=data.chapters.find(function(c){return c.id===d.chapterId});return '<div class="item-card"><div class="project-list-row48"><h3>'+esc(d.title||'مسودة بلا عنوان')+'</h3><span class="pill">'+countWords(d.body||'')+' كلمة</span></div><div class="item-meta">'+(chapter?'الفصل: '+esc(chapter.title):'مسودة عامة')+' · '+(d.updated?new Date(d.updated).toLocaleString('ar-IQ'):'')+'</div><p>'+esc((d.body||'').slice(0,190))+'</p><div class="actions"><button class="mini" data-open-project-draft48="'+esc(d.id)+'">فتح في المحرر</button></div></div>'}).join(''):'<div class="project-empty48">لا توجد مخطوطات مرتبطة بهذا المشروع.</div>';
+}
+function renderProjectSettings48(){
+ const s=projectStory48(),box=$('projectSettingsSummary48');if(!s||!box)return;
+ const rows=[['نوع العمل',s.workType||'قصة قصيرة'],['التصنيف الأدبي',s.genre||'غير محدد'],['الحالة',s.status||'فكرة أولية'],['الموضوع المركزي',s.theme||'—'],['الملخص',s.summary||'—']];
+ box.innerHTML=rows.map(function(r){return '<div class="item-card"><div class="small-text">'+esc(r[0])+'</div><div>'+esc(r[1])+'</div></div>'}).join('')+(s.workTypeNeedsReview?'<div class="analysis-box">هذا مشروع قديم ولم يكن نوع العمل منفصلاً عن التصنيف. راجع نوعه من زر تعديل البيانات.</div>':'');
+}
+function renderProjectTimeline48(){
+ const s=projectStory48(),box=$('projectTimeline48');if(!s||!box)return;
+ const rows=data.timelineEvents.filter(function(x){return x.storyId===s.id}).sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))});
+ box.innerHTML=rows.length?rows.map(function(x){return '<div class="item-card"><div class="project-list-row48"><h3>'+esc(x.title||'حدث بلا عنوان')+'</h3><span class="pill">'+esc(x.date||'بلا تاريخ')+'</span></div><div class="item-meta">'+esc(x.kind||'حدث')+'</div><p>'+esc(x.description||'')+'</p><div class="actions"><button class="mini" data-timeline-edit48="'+esc(x.id)+'">تعديل</button><button class="mini" data-timeline-delete48="'+esc(x.id)+'">نقل للسلة</button></div></div>'}).join(''):'<div class="project-empty48">أضف الأحداث المهمة ورتّبها زمنياً.</div>';
+}
+function renderProjectRelationships48(){
+ const s=projectStory48(),box=$('projectRelationships48');if(!s||!box)return;
+ const rows=data.storyRelationships.filter(function(x){return x.storyId===s.id});
+ box.innerHTML=rows.length?rows.map(function(x){return '<div class="item-card"><h3>'+esc(x.from||'؟')+' <span class="pill">'+esc(x.kind||'علاقة')+'</span> '+esc(x.to||'؟')+'</h3><p>'+esc(x.description||'')+'</p><div class="actions"><button class="mini" data-relationship-edit48="'+esc(x.id)+'">تعديل</button><button class="mini" data-relationship-delete48="'+esc(x.id)+'">نقل للسلة</button></div></div>'}).join(''):'<div class="project-empty48" style="grid-column:1/-1">أضف علاقة بين شخصيتين لتتبع التحالف أو القرابة أو الخصومة.</div>';
+}
+function renderProjectPanels48(){
+ renderProjectOverview48();renderProjectManuscripts48();renderProjectSettings48();renderProjectTimeline48();renderProjectRelationships48();
+ if(typeof renderScenes==='function')renderScenes();
+ if(typeof renderContinuityFacts==='function')renderContinuityFacts();
+}
+function setStoryTab48(name){
+ if(!projectStory48())return;
+ if(name==='continuity'&&!featureOn('continuityChecker')){toast('فعّل مدقق الاستمرارية من الإعدادات أولاً.');name='settings'}
+ activeStoryTab48=name;
+ tabRow48.querySelectorAll('[data-story-tab]').forEach(function(b){b.classList.toggle('active',b.dataset.storyTab===name)});
+ ['overview','manuscripts','chapters','scenes','characters','world','timeline','relationships','continuity','notes','settings'].forEach(function(k){const el=$('storyTab-'+k);if(el)el.style.display=k===name?'block':'none'});
+ if(name==='chapters')renderChapters();
+ if(name==='characters')renderCharacters();
+ if(name==='world')renderWorld();
+ if(name==='scenes'&&typeof renderScenes==='function')renderScenes();
+ if(name==='continuity'&&typeof renderContinuityFacts==='function')renderContinuityFacts();
+ if(['overview','manuscripts','timeline','relationships','settings'].includes(name))renderProjectPanels48();
+}
+setStoryTab=setStoryTab48;
+tabRow48.addEventListener('click',function(e){const b=e.target.closest('[data-story-tab]');if(b)setStoryTab48(b.dataset.storyTab)});
+const oldRenderWorkspace48=renderStoryWorkspace;
+renderStoryWorkspace=function(){oldRenderWorkspace48();renderProjectPanels48();setStoryTab48(activeStoryTab48||'overview')};
+const oldOpenStory48=openStory;
+openStory=function(id){activeStoryTab48='overview';oldOpenStory48(id);setStoryTab48('overview')};
+
+function projectSettingsModal48(){
+ const s=projectStory48();if(!s)return;
+ const fields=[{key:'title',label:'اسم المشروع'},{key:'workType',label:'نوع العمل',type:'select',options:['قصة قصيرة','رواية']},{key:'genre',label:'التصنيف الأدبي',type:'select',options:midad48Genres},{key:'status',label:'الحالة',type:'select',options:['فكرة أولية','قيد التخطيط','قيد الكتابة','مكتملة','متوقفة مؤقتاً']},{key:'summary',label:'ملخص المشروع',type:'textarea',rows:4,full:true},{key:'theme',label:'الموضوع أو السؤال المركزي',type:'textarea',rows:2,full:true}];
+ openModal('إعدادات المشروع',fields,{title:s.title,workType:s.workType||'قصة قصيرة',genre:s.genre||'غير محدد',status:s.status||'فكرة أولية',summary:s.summary||'',theme:s.theme||''},function(v){Object.assign(s,v,{workTypeNeedsReview:false,updated:new Date().toISOString()});save();renderStories();renderStoryWorkspace();toast('تم تحديث بيانات المشروع')});
+}
+workspace48.addEventListener('click',function(e){const edit=e.target.closest('#editStory, #editProjectSettings48');if(edit){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();projectSettingsModal48()}},true);
+workspace48.addEventListener('click',function(e){const b=e.target.closest('[data-open-project-draft48]');if(!b)return;const d=data.drafts.find(function(x){return x.id===b.dataset.openProjectDraft48});if(d){flushPendingSave();openDraft(d.id);navigate('editor')}});
+$('newProjectDraft48')?.addEventListener('click',function(){const s=projectStory48();if(!s)return;const d={id:uid(),title:'مسودة جديدة',body:'',storyId:s.id,chapterId:'',updated:new Date().toISOString()};data.drafts.unshift(d);save();openDraft(d.id);navigate('editor')});
+
+function timelineModal48(item){
+ const s=projectStory48();if(!s)return;
+ const fields=[{key:'title',label:'عنوان الحدث'},{key:'date',label:'التاريخ أو المرحلة'},{key:'kind',label:'نوع الحدث',type:'select',options:['حدث رئيسي','حدث سابق','حدث حاضر','حدث مستقبلي','تحول شخصية','أخرى']},{key:'description',label:'تفاصيل الحدث',type:'textarea',rows:4,full:true}];
+ openModal(item?'تعديل الحدث':'حدث جديد',fields,item||{kind:'حدث رئيسي'},function(v){if(item)Object.assign(item,v);else data.timelineEvents.push({id:uid(),storyId:s.id,...v,created:new Date().toISOString()});save();renderProjectTimeline48();renderProjectOverview48()});
+}
+function relationshipModal48(item){
+ const s=projectStory48();if(!s)return;
+ const fields=[{key:'from',label:'الشخصية الأولى'},{key:'to',label:'الشخصية الثانية'},{key:'kind',label:'طبيعة العلاقة',type:'select',options:['قرابة','صداقة','حب','خصومة','تحالف','تبعية','تنافس','علاقة متغيرة','أخرى']},{key:'description',label:'تاريخ العلاقة وتحولاتها',type:'textarea',rows:4,full:true}];
+ openModal(item?'تعديل العلاقة':'علاقة جديدة',fields,item||{},function(v){if(item)Object.assign(item,v);else data.storyRelationships.push({id:uid(),storyId:s.id,...v,created:new Date().toISOString()});save();renderProjectRelationships48();renderProjectOverview48()});
+}
+$('addTimeline48')?.addEventListener('click',function(){timelineModal48(null)});
+$('addRelationship48')?.addEventListener('click',function(){relationshipModal48(null)});
+$('projectTimeline48')?.addEventListener('click',function(e){
+ const edit=e.target.closest('[data-timeline-edit48]'),del=e.target.closest('[data-timeline-delete48]');
+ if(edit){const x=data.timelineEvents.find(function(v){return v.id===edit.dataset.timelineEdit48});if(x)timelineModal48(x)}
+ if(del){const x=data.timelineEvents.find(function(v){return v.id===del.dataset.timelineDelete48});if(x&&confirm('نقل الحدث إلى سلة المحذوفات؟'))softDelete48('timeline',x)}
+});
+$('projectRelationships48')?.addEventListener('click',function(e){
+ const edit=e.target.closest('[data-relationship-edit48]'),del=e.target.closest('[data-relationship-delete48]');
+ if(edit){const x=data.storyRelationships.find(function(v){return v.id===edit.dataset.relationshipEdit48});if(x)relationshipModal48(x)}
+ if(del){const x=data.storyRelationships.find(function(v){return v.id===del.dataset.relationshipDelete48});if(x&&confirm('نقل العلاقة إلى سلة المحذوفات؟'))softDelete48('relationship',x)}
+});
+
+function softDelete48(type,item,extra){
+ if(!item)return;
+ const label=item.title||item.name||item.subject||'عنصر بلا عنوان';
+ const entry={id:uid(),type:type,label:label,deletedAt:new Date().toISOString(),payload:{item:JSON.parse(JSON.stringify(item)),extra:extra||null}};
+ if(type==='draft'&&data.draftHistory[item.id])entry.payload.history=data.draftHistory[item.id];
+ data.trash.unshift(entry);if(data.trash.length>100)data.trash.length=100;
+ const maps={chapter:'chapters',character:'characters',world:'worldNotes',scene:'scenes',draft:'drafts',timeline:'timelineEvents',relationship:'storyRelationships'};
+ const key=maps[type];if(key)data[key]=data[key].filter(function(x){return x.id!==item.id});
+ if(type==='chapter')data.drafts.forEach(function(d){if(d.chapterId===item.id)d.chapterId=''});
+ if(type==='draft'){
+  delete data.draftHistory[item.id];
+  data.chapters.forEach(function(c){if(c.draftId===item.id)c.draftId=''});
+  if(activeDraftId===item.id){activeDraftId=data.drafts[0]?.id||null;ensureDraft();openDraft(activeDraftId)}
+ }
+ save();renderTrash48();
+ if(['character','world','scene','chapter','timeline','relationship'].includes(type))renderStoryWorkspace();
+ renderStories();renderHome();toast('نُقل العنصر إلى سلة المحذوفات');
+}
+function softDeleteProject48(id){
+ const s=data.stories.find(function(x){return x.id===id});if(!s)return;
+ if(!confirm('سينتقل المشروع وكل ملفاته المرتبطة إلى سلة المحذوفات، ويمكن استعادته لاحقاً. هل تريد المتابعة؟'))return;
+ const drafts=data.drafts.filter(function(x){return x.storyId===id}),draftIds=drafts.map(function(x){return x.id}),payload={
+  story:s,chapters:data.chapters.filter(function(x){return x.storyId===id}),characters:data.characters.filter(function(x){return x.storyId===id}),
+  worldNotes:data.worldNotes.filter(function(x){return x.storyId===id}),drafts:drafts,scenes:data.scenes.filter(function(x){return x.storyId===id}),
+  continuityFacts:data.continuityFacts.filter(function(x){return x.storyId===id}),timelineEvents:data.timelineEvents.filter(function(x){return x.storyId===id}),
+  storyRelationships:data.storyRelationships.filter(function(x){return x.storyId===id}),draftHistory:{}
+ };
+ draftIds.forEach(function(did){if(data.draftHistory[did])payload.draftHistory[did]=data.draftHistory[did]});
+ data.trash.unshift({id:uid(),type:'project',label:s.title||'مشروع بلا عنوان',deletedAt:new Date().toISOString(),payload:payload});
+ if(data.trash.length>100)data.trash.length=100;
+ data.stories=data.stories.filter(function(x){return x.id!==id});
+ ['chapters','characters','worldNotes','drafts','scenes','continuityFacts','timelineEvents','storyRelationships'].forEach(function(k){data[k]=data[k].filter(function(x){return x.storyId!==id})});
+ draftIds.forEach(function(did){delete data.draftHistory[did]});
+ if(activeStoryId===id){activeStoryId=null;$('storyWorkspace').style.display='none';$('storyIndex').style.display='block'}
+ save();renderStories();renderHome();renderTrash48();toast('نُقل المشروع وملفاته إلى سلة المحذوفات');
+}
+function restoreTrash48(id){
+ const entry=data.trash.find(function(x){return x.id===id});if(!entry)return;
+ const p=entry.payload||{};
+ function addUnique(key,rows){if(!Array.isArray(data[key]))data[key]=[];(rows||[]).forEach(function(row){if(row&&!data[key].some(function(x){return x.id===row.id}))data[key].push(row)})}
+ if(entry.type==='project'){
+  if(data.stories.some(function(x){return x.id===p.story?.id}))return toast('المشروع موجود بالفعل؛ لم تتغير البيانات.');
+  if(!p.story)return toast('بيانات المشروع المحذوف غير مكتملة.');
+  data.stories.push(p.story);
+  ['chapters','characters','worldNotes','drafts','scenes','continuityFacts','timelineEvents','storyRelationships'].forEach(function(k){addUnique(k,p[k])});
+  Object.assign(data.draftHistory,p.draftHistory||{});
+ }else if(entry.type==='draft'){
+  addUnique('drafts',[p.item]);if(p.history)data.draftHistory[p.item.id]=p.history;
+ }else{
+  const maps={chapter:'chapters',character:'characters',world:'worldNotes',scene:'scenes',timeline:'timelineEvents',relationship:'storyRelationships'};
+  const key=maps[entry.type];if(key)addUnique(key,[p.item]);
+  if(entry.type==='chapter'&&p.extra&&Array.isArray(p.extra.linkedDraftIds))data.drafts.forEach(function(d){if(p.extra.linkedDraftIds.includes(d.id))d.chapterId=p.item.id});
+ }
+ data.trash=data.trash.filter(function(x){return x.id!==id});
+ save();renderTrash48();renderStories();renderHome();renderStoryWorkspace();toast('تمت استعادة العنصر');
+}
+function renderTrash48(){
+ const box=$('trashList48');if(!box)return;
+ const labels={project:'مشروع كامل',draft:'مسودة',chapter:'فصل',character:'شخصية',world:'مرجع عالم',scene:'مشهد',timeline:'حدث زمني',relationship:'علاقة'};
+ box.innerHTML=data.trash.length?data.trash.map(function(x){return '<div class="trash-card48"><div class="project-list-row48"><h3>'+esc(x.label||'عنصر محذوف')+'</h3><span class="pill">'+esc(labels[x.type]||'عنصر')+'</span></div><div class="trash-meta48">حُذف في '+new Date(x.deletedAt).toLocaleString('ar-IQ')+'</div><div class="actions"><button class="mini" data-trash-restore48="'+esc(x.id)+'">استعادة</button><button class="mini" data-trash-purge48="'+esc(x.id)+'">حذف نهائي</button></div></div>'}).join(''):'<div class="project-empty48">سلة المحذوفات فارغة.</div>';
+}
+const main48=document.querySelector('main');
+if(main48&&!$('view-trash'))main48.insertAdjacentHTML('beforeend','<section class="view" id="view-trash"><div class="card"><div class="section-head"><div><h2>سلة المحذوفات</h2><p>العناصر تبقى قابلة للاستعادة. تُحتفظ بآخر 100 عملية حذف.</p></div><button class="btn ghost small" id="emptyTrash48" type="button">إفراغ السلة</button></div><div id="trashList48" class="list"></div></div></section>');
+const more48=document.querySelector('#view-more .more-grid');
+if(more48&&!more48.querySelector('[data-go="trash"]'))more48.insertAdjacentHTML('beforeend','<button class="more-tile" data-go="trash"><span class="symbol">♲</span><span><b>سلة المحذوفات</b><small>استعادة المشاريع والملفات</small></span></button>');
+$('trashList48')?.addEventListener('click',function(e){
+ const restore=e.target.closest('[data-trash-restore48]'),purge=e.target.closest('[data-trash-purge48]');
+ if(restore)restoreTrash48(restore.dataset.trashRestore48);
+ if(purge){const id=purge.dataset.trashPurge48;if(!confirm('سيُحذف هذا العنصر نهائياً. لا يمكن التراجع عن ذلك.'))return;data.trash=data.trash.filter(function(x){return x.id!==id});save();renderTrash48()}
+});
+$('emptyTrash48')?.addEventListener('click',function(){if(!data.trash.length)return toast('السلة فارغة');if(!confirm('سيُحذف كل ما في السلة نهائياً. لا يمكن التراجع عن ذلك.'))return;data.trash=[];save();renderTrash48()});
+function interceptDelete48(parentId,selector,handler){
+ const host=$(parentId);if(!host)return;
+ host.addEventListener('click',function(e){const b=e.target.closest(selector);if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();handler(b)},true);
+}
+interceptDelete48('storyList','[data-delete-story]',function(b){softDeleteProject48(b.dataset.deleteStory)});
+interceptDelete48('chapterList','[data-chapter-delete]',function(b){
+ const item=data.chapters.find(function(x){return x.id===b.dataset.chapterDelete});if(!item)return;
+ if(!confirm('سينتقل الفصل إلى سلة المحذوفات، وستبقى مسودته محفوظة. هل تريد المتابعة؟'))return;
+ const linked=data.drafts.filter(function(d){return d.chapterId===item.id}).map(function(d){return d.id});
+ softDelete48('chapter',item,{linkedDraftIds:linked});
+});
+interceptDelete48('characterList','[data-character-delete]',function(b){const item=data.characters.find(function(x){return x.id===b.dataset.characterDelete});if(item&&confirm('نقل ملف الشخصية إلى سلة المحذوفات؟'))softDelete48('character',item)});
+interceptDelete48('worldList','[data-world-delete]',function(b){const item=data.worldNotes.find(function(x){return x.id===b.dataset.worldDelete});if(item&&confirm('نقل مرجع العالم إلى سلة المحذوفات؟'))softDelete48('world',item)});
+interceptDelete48('sceneList','[data-scene-delete]',function(b){const item=data.scenes.find(function(x){return x.id===b.dataset.sceneDelete});if(item&&confirm('نقل المشهد إلى سلة المحذوفات؟'))softDelete48('scene',item)});
+$('deleteDraft')?.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const d=currentDraft();if(!d)return;if(!confirm('نقل هذه المسودة إلى سلة المحذوفات؟'))return;softDelete48('draft',d)},true);
+
+function exportMidadBackup48(){
+ flushPendingSave();
+ const envelope={format:'midad-backup',version:2,appVersion:'4.8',exportedAt:new Date().toISOString(),data:JSON.parse(JSON.stringify(data))};
+ const json=JSON.stringify(envelope,null,2),name='midad-backup-v4.8-'+today()+'.json';
+ if(window.AndroidBridge?.saveBackup){const bytes=new TextEncoder().encode(json);let bin='';bytes.forEach(function(b){bin+=String.fromCharCode(b)});window.AndroidBridge.saveBackup(btoa(bin),name);toast('تم تجهيز نسخة مِداد 4.8');return}
+ const blob=new Blob([json],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1200);toast('تم تنزيل نسخة احتياطية بإصدار 4.8');
+}
+['sideExport','exportSettings'].forEach(function(id){$(id)?.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();exportMidadBackup48()},true)});
+async function namedRecovery48(key,value){
+ const db=await openRecoveryDB();
+ return new Promise(function(resolve,reject){const tx=db.transaction('snapshots','readwrite');tx.objectStore('snapshots').put(value,key);tx.oncomplete=function(){resolve(true)};tx.onerror=function(){reject(tx.error||new Error('تعذّر حفظ نقطة الاستعادة'))};tx.onabort=function(){reject(tx.error||new Error('أُلغيت نقطة الاستعادة'))}});
+}
+async function readNamedRecovery48(key){
+ const db=await openRecoveryDB();
+ return new Promise(function(resolve,reject){const tx=db.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').get(key);req.onsuccess=function(){resolve(req.result||null)};req.onerror=function(){reject(req.error||new Error('تعذّر قراءة نقطة الاستعادة'))}});
+}
+const backupCard48=$('exportSettings')?.closest('.card');
+if(backupCard48&&!$('restorePreImport48'))backupCard48.insertAdjacentHTML('beforeend','<div class="analysis-box" style="margin-top:10px"><b>نقطة الاستعادة قبل آخر استيراد</b><p class="small-text">قبل استبدال بياناتك بملف مستورد، يحفظ مِداد نسخة منفصلة يمكن الرجوع إليها.</p><button class="btn secondary small" id="restorePreImport48" type="button">استعادة ما قبل آخر استيراد</button></div>');
+$('restorePreImport48')?.addEventListener('click',async function(){
+ const button=$('restorePreImport48');button.disabled=true;
+ try{
+  const snapshot=await readNamedRecovery48('before-restore');if(!snapshot?.data)return toast('لا توجد نقطة استعادة قبل الاستيراد');
+  if(!confirm('ستُستبدل بياناتك الحالية بالنسخة المحفوظة قبل آخر استيراد بتاريخ '+new Date(snapshot.savedAt).toLocaleString('ar-IQ')+'. هل تريد المتابعة؟'))return;
+  const current=JSON.parse(JSON.stringify(data));await namedRecovery48('before-restore',{format:'midad-recovery-v1',savedAt:new Date().toISOString(),data:current});
+  const restored=snapshot.data;data={...defaults(),...restored};data.features={...FEATURE_DEFAULTS,...(restored.features||{})};
+  ['tasks','ideas','stories','drafts','words','characters','chapters','worldNotes','quotes','reading','scenes','styleNotes','phrases','trash','timelineEvents','storyRelationships','continuityFacts'].forEach(function(k){if(!Array.isArray(data[k]))data[k]=[]});
+  data.draftHistory=data.draftHistory&&typeof data.draftHistory==='object'?data.draftHistory:{};
+  if(!save())throw new Error('تعذر حفظ النسخة المستعادة في مساحة مِداد الرئيسية.');
+  location.reload();
+ }catch(err){toast('تعذرت الاستعادة: '+(err.message||'خطأ غير معروف'))}finally{button.disabled=false}
+});
+$('importFile')?.addEventListener('change',async function(e){
+ e.stopImmediatePropagation();const file=e.target.files?.[0];if(!file)return;
+ try{
+  flushPendingSave();
+  const parsed=JSON.parse(await file.text()),incoming=parsed&&parsed.format==='midad-backup'?parsed.data:parsed;
+  if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw new Error('بنية الملف ليست نسخة مِداد صالحة.');
+  ['tasks','ideas','stories','drafts'].forEach(function(k){if(!Array.isArray(incoming[k]))throw new Error('النسخة لا تحتوي قائمة صالحة: '+k)});
+  const optional=['words','characters','chapters','worldNotes','quotes','reading','scenes','styleNotes','phrases','trash','timelineEvents','storyRelationships','continuityFacts'];
+  optional.forEach(function(k){if(incoming[k]!==undefined&&!Array.isArray(incoming[k]))throw new Error('نوع بيانات غير صالح في: '+k)});
+  if(incoming.features!==undefined&&(!incoming.features||typeof incoming.features!=='object'||Array.isArray(incoming.features)))throw new Error('إعدادات الميزات غير صالحة.');
+  if(!confirm('تم فحص بنية النسخة. سيستبدل الاستيراد بيانات مِداد الحالية. سيُحفظ ملف استعادة قبل الاستبدال. هل تريد المتابعة؟'))return;
+  await namedRecovery48('before-restore',{format:'midad-recovery-v1',savedAt:new Date().toISOString(),data:JSON.parse(JSON.stringify(data))});
+  const previous=data;data={...defaults(),...incoming};data.features={...FEATURE_DEFAULTS,...(incoming.features||{})};
+  optional.forEach(function(k){if(!Array.isArray(data[k]))data[k]=[]});
+  data.draftHistory=data.draftHistory&&typeof data.draftHistory==='object'?data.draftHistory:{};
+  data.stories.forEach(function(s){if(!s.workType){if(s.genre==='قصة قصيرة'||s.genre==='رواية'){s.workType=s.genre;s.genre='غير محدد'}else{s.workType='قصة قصيرة';s.workTypeNeedsReview=true}}if(!s.genre)s.genre='غير محدد'});
+  if(!save()){data=previous;throw new Error('تعذّر حفظ النسخة المستوردة؛ لم يتم اعتماد التغيير.')}
+  toast('تم استيراد النسخة. ستُعاد تهيئة مِداد الآن.');location.reload();
+ }catch(err){toast('تعذّر استيراد النسخة: '+(err.message||'ملف غير صالح'))}finally{e.target.value=''}
+},true);
+
+const editorBar48=document.querySelector('#view-editor .editor-bar');
+if(editorBar48&&!$('editorFindPanel48')){
+ editorBar48.insertAdjacentHTML('beforeend','<button class="btn small secondary" id="toggleEditorFind48" type="button">بحث / استبدال</button>');
+ editorBar48.insertAdjacentHTML('afterend','<div class="editor-find48" id="editorFindPanel48" style="display:none"><input id="editorFindText48" type="search" placeholder="ابحث عن كلمة أو عبارة"/><input id="editorReplaceText48" type="text" placeholder="استبدل بـ..."/><div class="actions"><button class="mini" id="findNext48" type="button">العثور على التالي</button><button class="mini" id="replaceOne48" type="button">استبدال المحدد</button><button class="mini" id="replaceAll48" type="button">استبدال الكل</button><span class="small-text" id="editorFindStatus48"></span></div></div>');
+}
+$('toggleEditorFind48')?.addEventListener('click',function(){const panel=$('editorFindPanel48');panel.style.display=panel.style.display==='none'?'grid':'none';if(panel.style.display==='grid')$('editorFindText48').focus()});
+function findNextText48(){
+ const ta=$('draftBody'),q=$('editorFindText48')?.value||'';if(!q)return toast('اكتب عبارة البحث أولاً');
+ const lower=ta.value.toLocaleLowerCase(),needle=q.toLocaleLowerCase();let at=lower.indexOf(needle,ta.selectionEnd);if(at<0)at=lower.indexOf(needle,0);
+ if(at<0){$('editorFindStatus48').textContent='لم يُعثر على العبارة.';return}
+ ta.focus();ta.setSelectionRange(at,at+q.length);$('editorFindStatus48').textContent='تم العثور على موضع.';
+}
+$('findNext48')?.addEventListener('click',findNextText48);
+$('replaceOne48')?.addEventListener('click',function(){
+ const ta=$('draftBody'),q=$('editorFindText48')?.value||'',replacement=$('editorReplaceText48')?.value||'';if(!q)return toast('اكتب عبارة البحث أولاً');
+ if(ta.value.slice(ta.selectionStart,ta.selectionEnd).toLocaleLowerCase()!==q.toLocaleLowerCase()){findNextText48();return}
+ const start=ta.selectionStart;ta.setRangeText(replacement,start,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input',{bubbles:true}));$('editorFindStatus48').textContent='تم استبدال موضع واحد.';
+});
+$('replaceAll48')?.addEventListener('click',function(){
+ const ta=$('draftBody'),q=$('editorFindText48')?.value||'',replacement=$('editorReplaceText48')?.value||'';if(!q)return toast('اكتب عبارة البحث أولاً');
+ const source=ta.value,lower=source.toLocaleLowerCase(),needle=q.toLocaleLowerCase();let pos=0,found=0,out='';
+ while(true){const at=lower.indexOf(needle,pos);if(at<0)break;out+=source.slice(pos,at)+replacement;pos=at+q.length;found++}
+ if(!found){$('editorFindStatus48').textContent='لم يُعثر على العبارة.';return}
+ ta.value=out+source.slice(pos);ta.dispatchEvent(new Event('input',{bubbles:true}));$('editorFindStatus48').textContent='تم استبدال '+found+' موضعاً.';
+});
+
+const navigateBefore48=navigate;
+navigate=function(view){
+ navigateBefore48(view);
+ if(view==='trash'){$('pageTitle').textContent='سلة المحذوفات';renderTrash48()}
+ if(view==='stories')$('pageTitle').textContent='المشاريع الأدبية';
+};
+renderTrash48();
+
 })();</script>
 </body>
 </html>
