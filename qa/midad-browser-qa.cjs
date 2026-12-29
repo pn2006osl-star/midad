@@ -228,6 +228,7 @@ async function openTrash(page) {
     console.log('PASS: deleting and restoring a chapter preserves and repairs its draft association');
 
     await page.locator('#mobileNav [data-view="stories"]').click();
+    await page.locator('#backStories').click();
     await page.locator('#storyList [data-open-story]').click();
     await openTab(page, 'manuscripts');
     const linkDraftId = (await readState(page)).drafts.find(d => d.chapterId === chapterId)?.id;
