@@ -62,8 +62,8 @@ async function openTab(page, name) {
 }
 
 async function openTrash(page) {
-  await page.locator('#mobileNav [data-view="more"]').click({ force: true });
-  await page.locator('#view-more [data-go="trash"]').click({ force: true });
+  await page.locator('#mobileNav [data-view="more"]').click();
+  await page.locator('#view-more [data-go="trash"]').click();
   await page.waitForFunction(() => document.querySelector('#view-trash')?.classList.contains('active'));
 }
 
@@ -73,7 +73,7 @@ async function openTrash(page) {
   const pageErrors = [];
   try {
     browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
-    const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block' });
+    const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await context.addInitScript(() => {
       localStorage.setItem('midad_app_data_v2', JSON.stringify({
         tasks: [], ideas: [], stories: [], drafts: [], words: [],
@@ -92,7 +92,7 @@ async function openTrash(page) {
     assert.equal(await page.locator('#editorFindPanel48').count(), 1, 'Editor find/replace UI must exist');
     console.log('PASS: application boots and 4.8 controls are present');
 
-    await page.locator('#sideNav [data-view="stories"]').click();
+    await page.locator('#mobileNav [data-view="stories"]').click();
     await page.locator('#storyTitle').fill('QA Project');
     await page.locator('#storyWorkType').selectOption('قصة قصيرة');
     await page.locator('#storyGenre').selectOption('نفسي');
@@ -182,7 +182,7 @@ async function openTrash(page) {
     console.log('PASS: project, chapters, characters, world, scenes, continuity, timeline, relationships, manuscript and replace-all persist');
 
     // Keep a project manuscript active while deleting its project: the editor must switch safely.
-    await page.locator('#sideNav [data-view="stories"]').click();
+    await page.locator('#mobileNav [data-view="stories"]').click();
     await page.locator('#backStories').click();
     await page.locator('#storyList [data-delete-story]').click();
     await page.waitForFunction(() => {
@@ -210,7 +210,7 @@ async function openTrash(page) {
     assert.ok(state.drafts.some(d => d.title === 'QA Manuscript'));
     console.log('PASS: restoring a project restores all linked records and drafts');
 
-    await page.locator('#sideNav [data-view="stories"]').click();
+    await page.locator('#mobileNav [data-view="stories"]').click();
     await page.locator('#storyList [data-open-story]').click();
     await openTab(page, 'chapters');
     const chapterId = (await readState(page)).chapters[0].id;
@@ -227,7 +227,7 @@ async function openTrash(page) {
     assert.equal(chapterDraft?.chapterId, chapterId);
     console.log('PASS: deleting and restoring a chapter preserves and repairs its draft association');
 
-    await page.locator('#sideNav [data-view="stories"]').click();
+    await page.locator('#mobileNav [data-view="stories"]').click();
     await page.locator('#storyList [data-open-story]').click();
     await openTab(page, 'manuscripts');
     const linkDraftId = (await readState(page)).drafts.find(d => d.chapterId === chapterId)?.id;
@@ -274,7 +274,7 @@ async function openTrash(page) {
     assert.equal(state.tasks[0]?.id, 'qa-import-marker');
     console.log('PASS: export envelope is valid and a valid backup can be imported');
 
-    await page.locator('#sideNav [data-view="settings"]').click();
+    await page.locator('#mobileNav [data-view="settings"]').click();
     const restoreLoad = page.waitForEvent('load');
     await page.locator('#restorePreImport48').click();
     await restoreLoad;
