@@ -233,7 +233,7 @@ async function openTrash(page) {
     await openTab(page, 'manuscripts');
     const linkDraftId = (await readState(page)).drafts.find(d => d.chapterId === chapterId)?.id;
     assert.ok(linkDraftId, 'Linked chapter draft should exist');
-    await page.locator('[data-open-project-draft48="' + linkDraftId + '"]').click();
+    await page.locator('#projectManuscripts48 [data-open-project-draft48="' + linkDraftId + '"]').click();
     await page.locator('#deleteDraft').click();
     state = await readState(page);
     assert.ok(state.trash.some(x => x.type === 'draft'));
