@@ -67,6 +67,12 @@ async function openTrash(page) {
   await page.waitForFunction(() => document.querySelector('#view-trash')?.classList.contains('active'));
 }
 
+async function openSettings(page) {
+  await page.locator('#mobileNav [data-view="more"]').click();
+  await page.locator('#view-more [data-go="settings"]').click();
+  await page.waitForFunction(() => document.querySelector('#view-settings')?.classList.contains('active'));
+}
+
 (async () => {
   const server = await startServer();
   let browser;
@@ -252,9 +258,10 @@ async function openTrash(page) {
     console.log('PASS: local data survives a full reload');
 
     // Export a valid backup, then import a changed copy to exercise pre-import recovery.
+    await openSettings(page);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.locator('#sideExport').click()
+      page.locator('#exportSettings').click()
     ]);
     const exportedPath = await download.path();
     const backup = JSON.parse(await fs.promises.readFile(exportedPath, 'utf8'));
@@ -275,7 +282,7 @@ async function openTrash(page) {
     assert.equal(state.tasks[0]?.id, 'qa-import-marker');
     console.log('PASS: export envelope is valid and a valid backup can be imported');
 
-    await page.locator('#mobileNav [data-view="settings"]').click();
+    await openSettings(page);
     const restoreLoad = page.waitForEvent('load');
     await page.locator('#restorePreImport48').click();
     await restoreLoad;
