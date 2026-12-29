@@ -81,12 +81,14 @@ async function openSettings(page) {
     browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
     const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
     await context.addInitScript(() => {
-      localStorage.setItem('midad_app_data_v2', JSON.stringify({
-        tasks: [], ideas: [], stories: [], drafts: [], words: [],
-        journals: {}, reflections: {}, characters: [], chapters: [],
-        worldNotes: [], quotes: [], dailyWords: {}, dailyGoal: 500,
-        theme: 'light', features: { autoBackup: true, continuityChecker: true }
-      }));
+      if (!localStorage.getItem('midad_app_data_v2')) {
+        localStorage.setItem('midad_app_data_v2', JSON.stringify({
+          tasks: [], ideas: [], stories: [], drafts: [], words: [],
+          journals: {}, reflections: {}, characters: [], chapters: [],
+          worldNotes: [], quotes: [], dailyWords: {}, dailyGoal: 500,
+          theme: 'light', features: { autoBackup: true, continuityChecker: true }
+        }));
+      }
     });
     const page = await context.newPage();
     page.on('pageerror', error => pageErrors.push(error.message));
@@ -298,12 +300,14 @@ async function openSettings(page) {
     // A separate clean browser profile verifies old project migration without touching the main test profile.
     const legacyContext = await browser.newContext({ serviceWorkers: 'block' });
     await legacyContext.addInitScript(() => {
-      localStorage.setItem('midad_app_data_v2', JSON.stringify({
-        tasks: [], ideas: [], drafts: [], stories: [
-          { id: 'legacy-short', title: 'Legacy short story', genre: 'قصة قصيرة' },
-          { id: 'legacy-genre', title: 'Legacy psychological work', genre: 'نفسي' }
-        ]
-      }));
+      if (!localStorage.getItem('midad_app_data_v2')) {
+        localStorage.setItem('midad_app_data_v2', JSON.stringify({
+          tasks: [], ideas: [], drafts: [], stories: [
+            { id: 'legacy-short', title: 'Legacy short story', genre: 'قصة قصيرة' },
+            { id: 'legacy-genre', title: 'Legacy psychological work', genre: 'نفسي' }
+          ]
+        }));
+      }
     });
     const legacyPage = await legacyContext.newPage();
     const legacyErrors = [];
