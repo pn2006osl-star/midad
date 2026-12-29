@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#20251f">
-<title>مِداد 4.6 — مساحة الكتابة والحياة</title>
+<title>مِداد 4.8 — مساحة الكتابة والحياة</title>
 <style>
 :root{--bg:#f3f1ea;--panel:#fffdf8;--panel2:#ebe9df;--ink:#252a24;--muted:#73796e;--line:#e1dfd5;--accent:#5d7052;--accent2:#dce5d3;--gold:#b38b54;--red:#a7534c;--shadow:0 8px 30px rgba(28,34,25,.06);--radius:17px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}body.dark{--bg:#171b17;--panel:#222820;--panel2:#30382d;--ink:#f1f1e9;--muted:#a6ac9e;--line:#3a4237;--accent:#a0b58e;--accent2:#394634;--gold:#d2ad76;--red:#e08d83;--shadow:0 8px 30px rgba(0,0,0,.18)}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.app{min-height:100vh;display:grid;grid-template-columns:245px minmax(0,1fr);max-width:1600px;margin:auto}.sidebar{background:#20251f;color:#f4f2ec;position:sticky;top:0;height:100vh;min-height:100vh;padding:23px 16px;display:flex;flex-direction:column;gap:22px;z-index:10}.brand{display:flex;align-items:center;gap:11px;padding:4px 8px}.brand-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:#dce4d4;color:#31412f;font-size:25px;font-weight:850}.brand h1{font-size:20px;margin:0}.brand p{font-size:11px;margin:0;color:#b9c1b3}.nav{display:grid;gap:5px}.nav button{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;background:transparent;color:#c8cec3;text-align:right;border-radius:12px;font-size:13px}.nav button.active,.nav button:hover{background:#343d32;color:#fff}.nav .ico{width:23px;font-size:17px;text-align:center}.side-foot{margin-top:auto;border-top:1px solid #434a3f;padding:15px 8px 0;font-size:11px;color:#adb6a8}.side-foot button{margin-top:10px;width:100%;border:1px solid #586353;background:transparent;color:#edf0e9;padding:8px;border-radius:10px}
@@ -2014,6 +2014,8 @@ const main48=document.querySelector('main');
 if(main48&&!$('view-trash'))main48.insertAdjacentHTML('beforeend','<section class="view" id="view-trash"><div class="card"><div class="section-head"><div><h2>سلة المحذوفات</h2><p>العناصر تبقى قابلة للاستعادة. تُحتفظ بآخر 100 عملية حذف.</p></div><button class="btn ghost small" id="emptyTrash48" type="button">إفراغ السلة</button></div><div id="trashList48" class="list"></div></div></section>');
 const more48=document.querySelector('#view-more .more-grid');
 if(more48&&!more48.querySelector('[data-go="trash"]'))more48.insertAdjacentHTML('beforeend','<button class="more-tile" data-go="trash"><span class="symbol">♲</span><span><b>سلة المحذوفات</b><small>استعادة المشاريع والملفات</small></span></button>');
+const trashTile48=more48?.querySelector('[data-go="trash"]');
+if(trashTile48)trashTile48.addEventListener('click',function(){navigate('trash')});
 $('trashList48')?.addEventListener('click',function(e){
  const restore=e.target.closest('[data-trash-restore48]'),purge=e.target.closest('[data-trash-purge48]');
  if(restore)restoreTrash48(restore.dataset.trashRestore48);
