@@ -1996,7 +1996,12 @@ function restoreTrash48(id){
   ['chapters','characters','worldNotes','drafts','scenes','continuityFacts','timelineEvents','storyRelationships'].forEach(function(k){addUnique(k,p[k])});
   Object.assign(data.draftHistory,p.draftHistory||{});
  }else if(entry.type==='draft'){
-  addUnique('drafts',[p.item]);if(p.history)data.draftHistory[p.item.id]=p.history;
+  addUnique('drafts',[p.item]);
+  if(p.item&&p.item.chapterId){
+   const linkedChapter=data.chapters.find(function(c){return c.id===p.item.chapterId});
+   if(linkedChapter&&(!linkedChapter.draftId||linkedChapter.draftId===p.item.id))linkedChapter.draftId=p.item.id;
+  }
+  if(p.history)data.draftHistory[p.item.id]=p.history;
  }else{
   const maps={chapter:'chapters',character:'characters',world:'worldNotes',scene:'scenes',timeline:'timelineEvents',relationship:'storyRelationships'};
   const key=maps[entry.type];if(key)addUnique(key,[p.item]);
