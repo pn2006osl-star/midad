@@ -52,7 +52,7 @@ export default {
     if (!cloudflareAI && !env.APP_ACCESS_TOKEN) return json({ error: "Worker setup is incomplete: APP_ACCESS_TOKEN is missing." }, 503, cors);
     if (env.APP_ACCESS_TOKEN) {
       const authorization = request.headers.get("Authorization") || "";
-      const token = authorization.replace(/^Bearer\\s+/i, "");
+      const token = authorization.replace(/^Bearer\s+/i, "");
       if (!safeEqual(token, env.APP_ACCESS_TOKEN)) return json({ error: "رمز الوصول غير صحيح." }, 401, cors);
     }
 
