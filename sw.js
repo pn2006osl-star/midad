@@ -43,6 +43,10 @@ self.addEventListener('fetch', event => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Keep the separate study app outside Midad's shared offline cache.
+  const basePath = new URL(self.registration.scope).pathname.replace(/\/?$/, '/');
+  if (url.pathname.startsWith(basePath + 'study/')) return;
+
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
