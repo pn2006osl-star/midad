@@ -217,6 +217,7 @@ async function readNotebook(page) {
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    assert.match(await page.locator('#boardPageLabel').textContent(), /صفحة 2 من 2/, 'opening the original archived lesson should restore both pages before starting a new board');
     await page.locator('[data-lesson-action="new-board"]').first().click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
     await page.locator('[data-lesson-action="history"]').first().click();
