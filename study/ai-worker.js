@@ -119,7 +119,6 @@ export default {
           messages,
           temperature: mode === "quiz" || mode === "flashcards" || mode === "whiteboard" ? 0.2 : 0.45,
           max_completion_tokens: mode === "whiteboard" ? 2200 : 3000,
-          reasoning_effort: "low"
         });
         const reply = typeof result === "string"
           ? result
