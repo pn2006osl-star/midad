@@ -93,6 +93,7 @@
       boardData: data
     };
     await put(record);
+    try { localStorage.setItem("mushaghibi-active-lesson-id", active.id); } catch (_) {}
     const status = document.getElementById("wb-save-state");
     if (status) status.textContent = "حُفظ هذا الدرس";
     await enforceLimits();
@@ -354,6 +355,7 @@
     cancelSpeech();
     await board.importData(record.boardData);
     active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [], steps: Array.isArray(record.steps) ? record.steps.slice(0, 8) : [] };
+    try { localStorage.setItem("mushaghibi-active-lesson-id", active.id); } catch (_) {}
     steps = active.steps; stepIndex = steps.length ? 0 : -1; attachments = []; renderFiles(); updateTitle();
     if (steps.length) showStep(0, false);
     else setNarration(active.summary || active.prompt || "تم فتح الدرس المحفوظ. أضف سؤال متابعة.");
@@ -365,6 +367,7 @@
     cancelSpeech();
     steps = []; stepIndex = -1; paused = false; attachments = [];
     active = { id: newId(), title: "درس جديد", messages: [] };
+    try { localStorage.setItem("mushaghibi-active-lesson-id", active.id); } catch (_) {}
     await board.reset();
     updateTitle(); renderFiles();
     setNarration("ابدأ بالرسم أو ارفع مسألة ثم اسأل المعلّم. سيُحفظ الدرس تلقائياً.");
@@ -377,6 +380,7 @@
     for (const record of records) await remove(record.id);
     steps = []; stepIndex = -1; paused = false; attachments = [];
     active = { id: newId(), title: "درس جديد", messages: [] };
+    try { localStorage.removeItem("mushaghibi-active-lesson-id"); } catch (_) {}
     suppressNextBoardChange = true;
     updateTitle(); renderFiles(); updateControls();
     const status = document.getElementById("wb-save-state");
@@ -445,6 +449,14 @@
   async function loadHistoryStatus() {
     try {
       const records = await allRecords();
+      let activeId = ""; try { activeId = localStorage.getItem("mushaghibi-active-lesson-id") || ""; } catch (_) {}
+      const current = records.find(record => record.id === activeId);
+      if (current) {
+        active = { id: current.id, title: current.title || "درس محفوظ", prompt: current.prompt || "", summary: current.summary || "", messages: Array.isArray(current.messages) ? current.messages.slice(-16) : [], steps: Array.isArray(current.steps) ? current.steps.slice(0, 8) : [] };
+        steps = active.steps; stepIndex = steps.length ? 0 : -1;
+        updateTitle(); updateControls();
+        setNarration(active.summary || active.prompt || "تم استرجاع آخر درس. تابع الحل أو أضف سؤالاً.");
+      }
       const node = document.getElementById("wb-save-state");
       if (node) node.textContent = records.length ? records.length + " دروس محفوظة" : "سيُحفظ أول درس تلقائياً";
     } catch (_) {}
