@@ -144,7 +144,8 @@
     if (!step || paused) return;
     const text = String(step.speech || "").trim();
     if (!text) { silentTimer = setTimeout(nextStep, 650); return; }
-    if (muted || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+    if (muted) return;
+    if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
       silentTimer = setTimeout(nextStep, Math.max(1600, Math.min(6500, text.length * 40)));
       return;
     }
