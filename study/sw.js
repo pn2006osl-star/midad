@@ -1,4 +1,4 @@
-const CACHE_NAME = "mushaghibi-study-v4";
+const CACHE_NAME = "mushaghibi-study-v5";
 const CORE_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./whiteboard.js", "./whiteboard-experience.js"];
 
 self.addEventListener("install", event => {
