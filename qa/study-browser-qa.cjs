@@ -140,8 +140,13 @@ async function readNotebook(page) {
     const lessonImage = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const x = c.getContext('2d'); x.fillStyle = '#f4c45a'; x.fillRect(0,0,16,12); return c.toDataURL('image/png'); });
     await page.locator('#lessonFiles').setInputFiles({ name: 'lesson-photo.png', mimeType: 'image/png', buffer: Buffer.from(lessonImage.split(',')[1], 'base64') });
     await page.waitForFunction(() => document.querySelectorAll('#wb-attachments .wb-file-chip').length === 1);
+    const whiteboardResponsePromise = page.waitForResponse(response => response.url().includes('/mock-worker') && response.request().method() === 'POST');
     await page.locator('[data-board-action="ask"]').click();
-    await page.waitForFunction(() => document.querySelector('#boardResponse')?.textContent.includes('أولاً، لاحظ'));
+    const whiteboardResponse = await whiteboardResponsePromise;
+    assert.equal(whiteboardResponse.status(), 200, 'whiteboard request should receive a successful AI response');
+    await page.waitForFunction(() => { const text = document.querySelector('#boardResponse')?.textContent || ''; return text.includes('أولاً، لاحظ') || text.includes('تعذر إكمال الدرس'); });
+    const firstLessonResponse = await page.locator('#boardResponse').textContent();
+    assert.match(firstLessonResponse, /أولاً، لاحظ/, 'the step-by-step tutor should begin rendering the first explanation step: ' + firstLessonResponse);
     assert.equal(whiteboardPayloads[0].images.length, 2, 'board snapshot and attached photo should be sent together');
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().totalSteps === 2);
     await page.locator('[data-lesson-action="speed"]').click();
