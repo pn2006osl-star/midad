@@ -355,7 +355,8 @@
     await board.importData(record.boardData);
     active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [], steps: Array.isArray(record.steps) ? record.steps.slice(0, 8) : [] };
     steps = active.steps; stepIndex = steps.length ? 0 : -1; attachments = []; renderFiles(); updateTitle();
-    setNarration(active.summary || active.prompt || "تم فتح الدرس المحفوظ. أضف سؤال متابعة.");
+    if (steps.length) showStep(0, false);
+    else setNarration(active.summary || active.prompt || "تم فتح الدرس المحفوظ. أضف سؤال متابعة.");
     document.getElementById("wb-history-modal")?.classList.remove("open");
     updateControls();
   }
