@@ -102,7 +102,7 @@
     saveTimer = setTimeout(() => saveActive().catch(error => {
       const status = document.getElementById("wb-save-state");
       if (status) status.textContent = "تعذّر الحفظ: " + error.message;
-    }), 750);
+    }), 120);
   }
   function updateTitle() {
     const node = document.getElementById("wb-board-title");
@@ -484,6 +484,7 @@
     if (event.key === "Escape") document.getElementById("wb-history-modal")?.classList.remove("open");
   });
   window.addEventListener("mushaghibi:board-changed", () => { if (suppressNextBoardChange) { suppressNextBoardChange = false; return; } if (!savingArchive) queueSave(); });
+  window.addEventListener("pagehide", () => { clearTimeout(saveTimer); saveActive().catch(() => {}); });
   window.addEventListener("mushaghibi:board-question", event => {
     const prompt = String(event.detail && event.detail.prompt || "").trim();
     if (prompt) {
