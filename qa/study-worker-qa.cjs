@@ -68,7 +68,7 @@ function makeRequest({ method = 'POST', body = {}, token = 'test-access-token', 
     body: {
       mode: 'whiteboard',
       message: 'اقرأ خطوات الحل وراجعها.',
-      imageData: 'data:image/jpeg;base64,AAAA',
+      images: ['data:image/jpeg;base64,AAAA', 'data:image/png;base64,BBBB'],
       context: 'نص دراسي تجريبي'
     }
   }), env);
@@ -80,7 +80,7 @@ function makeRequest({ method = 'POST', body = {}, token = 'test-access-token', 
   assert.equal(upstreamCalls[0].headers.Authorization, 'Bearer provider-secret-must-stay-server-side');
   const sentMessage = upstreamCalls[0].body.messages.at(-1);
   assert.ok(Array.isArray(sentMessage.content), 'vision requests should use multimodal message content');
-  assert.ok(sentMessage.content.some(part => part.type === 'image_url'), 'the whiteboard snapshot must reach the vision model');
+  assert.equal(sentMessage.content.filter(part => part.type === 'image_url').length, 2, 'all attached board images must reach the vision model');
   assert.ok(!JSON.stringify(upstreamCalls[0].body).includes('provider-secret-must-stay-server-side'), 'provider API key must not appear in request body');
 
   console.log('PASS: AI worker rejects invalid tokens, origins and oversized requests');
