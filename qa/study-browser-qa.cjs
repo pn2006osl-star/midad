@@ -136,6 +136,7 @@ async function readNotebook(page) {
     assert.equal(notebook.pages.length, 1);
     assert.ok(notebook.pages[0].items.length >= 1, 'drawing should be saved');
 
+    await page.locator('[data-lesson-action="mute"]').click();
     await page.locator('#boardQuestion').fill('راجع خطوات الحل المرسومة.');
     const lessonImage = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const x = c.getContext('2d'); x.fillStyle = '#f4c45a'; x.fillRect(0,0,16,12); return c.toDataURL('image/png'); });
     await page.locator('#lessonFiles').setInputFiles({ name: 'lesson-photo.png', mimeType: 'image/png', buffer: Buffer.from(lessonImage.split(',')[1], 'base64') });
@@ -151,7 +152,7 @@ async function readNotebook(page) {
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().totalSteps === 2);
     await page.locator('[data-lesson-action="speed"]').click();
     assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().rate), 1.25);
-    await page.locator('[data-lesson-action="mute"]').click();
+    assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().muted), true);
     await page.locator('[data-lesson-action="pause"]').click();
     assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().paused), true);
     await page.locator('[data-lesson-action="next-step"]').click();
