@@ -1,0 +1,241 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const root = path.resolve(__dirname, '..');
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png'
+};
+
+function startServer() {
+  const server = http.createServer((req, res) => {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    let relative = pathname.replace(/^\/+/, '');
+    if (!relative || relative.endsWith('/')) relative += 'index.html';
+    const file = path.resolve(root, relative);
+    if (!file.startsWith(root + path.sep)) {
+      res.writeHead(403).end('Forbidden');
+      return;
+    }
+    fs.readFile(file, (error, bytes) => {
+      if (error) {
+        res.writeHead(404).end('Not found: ' + relative);
+        return;
+      }
+      res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' });
+      res.end(bytes);
+    });
+  });
+  return new Promise(resolve => server.listen(4174, '127.0.0.1', () => resolve(server)));
+}
+
+async function readNotebook(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('mushaghibi-study', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('whiteboards', 'readonly');
+      const get = tx.objectStore('whiteboards').get('main');
+      get.onsuccess = () => { resolve(get.result || null); db.close(); };
+      get.onerror = () => { reject(get.error); db.close(); };
+    };
+  }));
+}
+
+(async () => {
+  const server = await startServer();
+  let browser;
+  const errors = [];
+  let workerCalls = 0;
+  try {
+    browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    const context = await browser.newContext({
+      acceptDownloads: true,
+      serviceWorkers: 'block',
+      viewport: { width: 390, height: 844 }
+    });
+
+    await context.addInitScript(() => {
+      localStorage.setItem('mushaghibi.study.v1', JSON.stringify({
+        materials: [], cards: [], notes: [], tasks: [], posts: [], sessions: [],
+        settings: {
+          name: 'اختبار آلي',
+          endpoint: 'http://127.0.0.1:4174/mock-worker',
+          workerToken: 'qa-token',
+          dark: false
+        },
+        xp: 0, lastStudy: '', streak: 0
+      }));
+    });
+
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('dialog', dialog => dialog.accept('نص تجريبي'));
+    await page.route('http://127.0.0.1:4174/mock-worker', async route => {
+      workerCalls++;
+      const payload = route.request().postDataJSON();
+      let reply;
+      if (payload.mode === 'whiteboard') {
+        reply = JSON.stringify({
+          speech: 'لاحظت خطأ في ترتيب الخطوات. ابدأ بعزل المتغير ثم عوّض بالقيمة.',
+          elements: [{ type: 'text', x: 8, y: 9, text: 'راجع ترتيب الخطوات', color: '#d84f4f', size: 25 }]
+        });
+      } else if (payload.mode === 'flashcards') {
+        reply = JSON.stringify({ cards: [
+          { front: 'ما الفكرة الرئيسية؟', back: 'الفكرة الرئيسية من النص التجريبي.' },
+          { front: 'ما المصطلح المهم؟', back: 'المصطلح المهم كما ورد في المادة.' }
+        ] });
+      } else if (payload.mode === 'quiz') {
+        reply = JSON.stringify({ questions: [
+          { question: 'أي خيار يمثل الفكرة الواردة؟', options: ['الإجابة الصحيحة', 'خيار آخر', 'خيار ثالث', 'خيار رابع'], answer: 0, answerText: 'الإجابة الصحيحة', explanation: 'هذا شرح اختباري.' },
+          { question: 'سؤال ثانٍ؟', options: ['أ', 'ب', 'ج', 'د'], answer: 1, answerText: 'ب', explanation: 'تفسير اختباري.' }
+        ] });
+      } else {
+        reply = 'رد اختباري من المعلّم.';
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ reply })
+      });
+    });
+
+    await page.goto('http://127.0.0.1:4174/study/index.html', { waitUntil: 'load' });
+    assert.match(await page.title(), /مشاغبي/);
+    assert.equal(await page.locator('[data-view="whiteboard"]').count(), 2, 'whiteboard navigation should be available on desktop and mobile');
+    console.log('PASS: study app loads and whiteboard navigation is present');
+
+    await page.locator('#mobileNav [data-view="whiteboard"]').click();
+    await page.waitForFunction(() => !!document.querySelector('#studyBoard') && document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
+    await page.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة') || !!window.MushaghibiBoard);
+    const canvas = page.locator('#studyBoard');
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + 28, box.y + 35);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 95, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    let notebook = await readNotebook(page);
+    assert.equal(notebook.pages.length, 1);
+    assert.ok(notebook.pages[0].items.length >= 1, 'drawing should be saved');
+
+    await page.locator('#boardQuestion').fill('راجع خطوات الحل المرسومة.');
+    await page.locator('[data-board-action="ask"]').click();
+    await page.waitForFunction(() => document.querySelector('#boardResponse')?.textContent.includes('لاحظت خطأ'));
+    await page.waitForFunction(async () => {
+      const request = indexedDB.open('mushaghibi-study', 1);
+      const db = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
+      const value = await new Promise(resolve => {
+        const get = db.transaction('whiteboards', 'readonly').objectStore('whiteboards').get('main');
+        get.onsuccess = () => resolve(get.result);
+      });
+      db.close();
+      return value && value.pages[0].items.some(item => item.kind === 'shape');
+    });
+    console.log('PASS: pen drawing persists and mock vision tutor adds a visual annotation');
+
+    await page.locator('[data-board-action="newPage"]').click();
+    await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 2 من 2'));
+    const sourceImage = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 16; c.height = 12;
+      const cx = c.getContext('2d');
+      cx.fillStyle = '#f3c46d'; cx.fillRect(0, 0, 16, 12);
+      cx.fillStyle = '#225e63'; cx.fillRect(4, 3, 8, 6);
+      return c.toDataURL('image/png');
+    });
+    const imageBuffer = Buffer.from(sourceImage.split(',')[1], 'base64');
+    await page.locator('#boardAttachment').setInputFiles({
+      name: 'board-background.png',
+      mimeType: 'image/png',
+      buffer: imageBuffer
+    });
+    await page.waitForFunction(async () => {
+      const r = indexedDB.open('mushaghibi-study', 1);
+      const db = await new Promise(resolve => { r.onsuccess = () => resolve(r.result); });
+      const value = await new Promise(resolve => {
+        const g = db.transaction('whiteboards', 'readonly').objectStore('whiteboards').get('main');
+        g.onsuccess = () => resolve(g.result);
+      });
+      db.close();
+      return value && value.pages[1] && value.pages[1].backgroundData && value.pages[1].backgroundData.startsWith('data:image/jpeg');
+    });
+    await page.reload({ waitUntil: 'load' });
+    await page.locator('#mobileNav [data-view="whiteboard"]').click();
+    await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 2 من 2'));
+    notebook = await readNotebook(page);
+    assert.equal(notebook.pages.length, 2, 'multiple pages should persist across reload');
+    assert.ok(notebook.pages[0].items.some(item => item.kind === 'shape'), 'AI annotation should persist');
+    assert.ok(notebook.pages[1].backgroundData, 'image background should persist');
+    console.log('PASS: notebook pages and attached image background survive reload');
+
+    await page.locator('[data-board-action="prevPage"]').click();
+    await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 2'));
+    await page.locator('[data-view="materials"]').click();
+    await page.locator('#fileInput').setInputFiles({
+      name: 'lesson.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('الذرة تتكون من نواة تحتوي على بروتونات ونيوترونات. تتحرك الإلكترونات حول النواة في مستويات طاقة مختلفة. يزداد عدد البروتونات بزيادة العدد الذري.', 'utf8')
+    });
+    await page.waitForSelector('.file-row strong');
+    await page.locator('.file-row [data-action="generateCards"]').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')).cards.length >= 2);
+    console.log('PASS: text upload extraction and AI-generated flashcards');
+
+    await page.locator('[data-view="quiz"]').click();
+    await page.locator('#quizMaterial').selectOption({ label: 'lesson.txt' });
+    await page.locator('[data-action="startQuiz"]').click();
+    await page.waitForFunction(() => document.querySelector('.quiz-question')?.textContent.includes('أي خيار'));
+    await page.locator('input[name="quizOption"][value="0"]').check();
+    await page.locator('[data-action="revealAnswer"]').click();
+    assert.match(await page.locator('#quizAnswer').textContent(), /الإجابة الصحيحة/);
+    await page.locator('[data-action="nextQuestion"]').click();
+    assert.match(await page.locator('.quiz-question').textContent(), /سؤال ثانٍ/);
+    console.log('PASS: generated quiz, answer reveal, score selection and next question');
+
+    await page.locator('[data-view="plan"]').click();
+    const exam = new Date();
+    exam.setDate(exam.getDate() + 3);
+    const examDate = [exam.getFullYear(), String(exam.getMonth() + 1).padStart(2, '0'), String(exam.getDate()).padStart(2, '0')].join('-');
+    await page.locator('#planForm input[name="examDate"]').fill(examDate);
+    await page.locator('#planForm textarea[name="topics"]').fill('الفصل الأول\nالفصل الثاني\nالفصل الثالث\nالفصل الرابع');
+    await page.locator('#planForm button[type="submit"]').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')).tasks.length >= 4);
+    const taskTitles = await page.evaluate(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')).tasks.map(t => t.title));
+    assert.ok(taskTitles.includes('الفصل الأول') && taskTitles.includes('الفصل الرابع'));
+    console.log('PASS: study plan distributes distinct topics over the exam period');
+
+    await page.locator('[data-view="settings"]').click();
+    await page.locator('[data-action="exportData"]').click();
+    const download = await Promise.race([
+      page.waitForEvent('download'),
+      page.waitForTimeout(1500).then(() => null)
+    ]);
+    assert.ok(download, 'backup export should trigger download');
+    const backupPath = await download.path();
+    const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+    assert.equal(backup.settings.workerToken, undefined, 'backup must not export AI access token');
+    console.log('PASS: backup excludes the private AI worker token');
+
+    assert.equal(workerCalls >= 3, true, 'mock AI worker should receive whiteboard, cards and quiz requests');
+    assert.deepEqual(errors, [], 'browser should not report uncaught page errors');
+    console.log('PASS: no uncaught browser errors');
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})();
