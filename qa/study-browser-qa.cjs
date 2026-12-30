@@ -203,6 +203,7 @@ async function readNotebook(page) {
     await page.locator('[data-lesson-action="new-board"]').click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
     await page.locator('[data-lesson-action="history"]').click();
+    await page.locator('#wb-history-search').fill('راجع خطوات الحل');
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
