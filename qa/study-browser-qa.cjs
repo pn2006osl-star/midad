@@ -278,12 +278,13 @@ async function readNotebook(page) {
     const storagePage = await storageContext.newPage();
     storagePage.on('pageerror', error => errors.push(error.message));
     await storagePage.goto('http://127.0.0.1:4174/study/index.html', { waitUntil: 'load' });
-    await storagePage.locator('[data-view="materials"]').first().click();
+    await storagePage.locator('#mobileNav [data-view="materials"]').click();
     for (let i = 0; i < 6; i++) {
       await storagePage.locator('#fileInput').setInputFiles({
         name: 'storage-test-' + i + '.txt', mimeType: 'text/plain', buffer: Buffer.from('x'.repeat(180000))
       });
-      await storagePage.waitForFunction(() => document.querySelector('#toast')?.classList.contains('show') || JSON.parse(localStorage.getItem('mushaghibi.study.v1') || '{}').materials?.length >= 1);
+      if (i < 5) await storagePage.waitForFunction(expected => JSON.parse(localStorage.getItem('mushaghibi.study.v1') || '{}').materials?.length === expected, i + 1);
+      else await storagePage.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('900 ألف حرف'));
     }
     const storageState = await storagePage.evaluate(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')));
     assert.equal(storageState.materials.length, 5, 'the sixth file should be rejected at the aggregate text limit');
