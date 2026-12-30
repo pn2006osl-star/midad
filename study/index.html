@@ -32,6 +32,12 @@ body.dark .board-tool,body.dark .board-action,body.dark .board-width{background:
 @media(max-width:1050px){.whiteboard-layout{grid-template-columns:1fr}.board-side{position:static}}
 @media(max-width:720px){.mobile-bottom{overflow-x:auto;justify-content:flex-start}.mobile-bottom button{min-width:58px}.board-toolbar{gap:6px}.board-tool-group{padding-left:5px}.board-tool{min-width:31px;padding:5px 7px}.board-tool span{display:none}.board-color{width:18px;height:18px;min-width:18px}.board-underbar{align-items:flex-start;flex-direction:column}.board-side-actions .btn{min-width:120px}}
 
+.board-pagebar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;padding:1px 2px 12px}
+.board-page-controls,.board-page-actions{display:flex;align-items:center;gap:7px}
+#boardPageLabel{font-size:10px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-action:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:720px){.board-pagebar{align-items:flex-start}.board-page-actions{flex-wrap:wrap}.board-page-actions .btn{padding:7px 9px}}
+
 </style>
 </head>
 <body>
@@ -255,7 +261,7 @@ document.addEventListener('submit',function(e){const f=e.target;if(f.id==='chatF
 });
 document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('globalSearch').focus()}if(e.key==='Escape')closeModal()});
 document.getElementById('themeToggle').addEventListener('click',function(){state.settings.dark=!state.settings.dark;save();render()});
-document.getElementById('globalSearch').addEventListener('input',function(e){const q=e.target.value.trim().toLowerCase();if(!q)return;const found=state.materials.filter(m=>m.name.toLowerCase().includes(q)||(m.text||'').toLowerCase().includes(q)).slice(0,6);if(found.length){currentView='materials';document.getElementById('crumbTitle').textContent=titleFor('materials');document.getElementById('viewContent').innerHTML=pageHead('نتائج البحث','نتائج موادك','تم العثور على '+found.length+' نتيجة.')+'<div class="material-list">'+found.map(materialCard).join('')+'</div>'}});
+document.getElementById('globalSearch').addEventListener('input',function(e){const q=e.target.value.trim().toLowerCase();if(!q){if(currentView==='materials'){render()}return}const found=state.materials.filter(m=>m.name.toLowerCase().includes(q)||(m.text||'').toLowerCase().includes(q)).slice(0,12);currentView='materials';document.getElementById('crumbTitle').textContent=titleFor('materials');document.getElementById('viewContent').innerHTML=pageHead('نتائج البحث','نتائج موادك',found.length?'تم العثور على '+found.length+' نتيجة.':'لم نعثر على مادة تطابق «'+q+'».')+(found.length?'<div class="material-list">'+found.map(materialCard).join('')+'</div>':empty('⌕','لا توجد نتائج','جرّب كلمة مختلفة أو تأكد من رفع الملف.'))});
 const drop=document.getElementById('dropZone');if(drop){['dragenter','dragover'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('drag')})});['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('drag')})});drop.addEventListener('drop',function(e){handleFiles(e.dataTransfer.files)})}
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('./sw.js').catch(function(){})}
 render();
