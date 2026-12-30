@@ -58,6 +58,7 @@ async function readNotebook(page) {
   let browser;
   const errors = [];
   let workerCalls = 0;
+  let invalidQuizAnswer = false;
   try {
     browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
     const context = await browser.newContext({
@@ -98,7 +99,7 @@ async function readNotebook(page) {
         ] });
       } else if (payload.mode === 'quiz') {
         reply = JSON.stringify({ questions: [
-          { question: 'أي خيار يمثل الفكرة الواردة؟', options: ['الإجابة الصحيحة', 'خيار آخر', 'خيار ثالث', 'خيار رابع'], answer: 0, answerText: 'الإجابة الصحيحة', explanation: 'هذا شرح اختباري.' },
+          { question: 'أي خيار يمثل الفكرة الواردة؟', options: ['الإجابة الصحيحة', 'خيار آخر', 'خيار ثالث', 'خيار رابع'], answer: invalidQuizAnswer ? null : 0, answerText: 'نص قد يتعارض مع الخيار المحدد', explanation: 'هذا شرح اختباري.' },
           { question: 'سؤال ثانٍ؟', options: ['أ', 'ب', 'ج', 'د'], answer: 1, answerText: 'ب', explanation: 'تفسير اختباري.' }
         ] });
       } else {
@@ -205,6 +206,15 @@ async function readNotebook(page) {
     await page.locator('[data-action="nextQuestion"]').click();
     assert.match(await page.locator('.quiz-question').textContent(), /سؤال ثانٍ/);
     console.log('PASS: generated quiz, answer reveal, score selection and next question');
+
+    invalidQuizAnswer = true;
+    await page.locator('.sidebar [data-view="quiz"]').click();
+    await page.locator('#quizMaterial').selectOption({ label: 'lesson.txt' });
+    await page.locator('[data-action="startQuiz"]').click();
+    await page.waitForFunction(() => document.querySelector('.quiz-question')?.textContent.includes('سؤال مراجعة 1'));
+    assert.equal(await page.locator('input[name="quizOption"]').count(), 0, 'an invalid AI answer must fall back to open questions instead of scoring a guessed option');
+    invalidQuizAnswer = false;
+    console.log('PASS: malformed AI quiz answers fall back to unscored review questions');
 
     await page.locator('.sidebar [data-view="plan"]').click();
     const exam = new Date();
