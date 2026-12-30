@@ -31,9 +31,9 @@ const modeInstructions = {
   quiz: "أنشئ أسئلة اختيار من متعدد من المادة حصراً. أخرج JSON صالحاً فقط بالشكل {\"questions\":[{\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":0,\"answerText\":\"...\",\"explanation\":\"...\"}]}. answer هو رقم الخيار الصحيح بدءاً من الصفر. لا تجعل أكثر من خيار صحيحاً ولا تضف معلومات خارج النص.",
   chat: "أجب كمدرّس صبور ودقيق. اشرح السبب والخطوات لا النتيجة فقط. استخدم العربية الواضحة ويمكنك استعمال اللهجة العراقية الخفيفة عند ملاءمتها. إذا كان السؤال عن مادة مرفوعة فالتزم بالمصدر وميّز أي معلومة خارجية بوضوح.",
   health: "هذا اختبار اتصال تقني قصير. أجب بكلمة جاهز فقط، ولا تضف أي شرح آخر.",
-  whiteboard: `حلّل لقطة السبورة المرفقة بوصفك مدرساً. أعد كائن JSON صالحاً فقط بلا Markdown، بهذا الشكل الدقيق:
-{"speech":"شرح عربي واضح، واذكر موضع الخطأ أو ما تعذر قراءته","elements":[{"type":"text","x":8,"y":8,"text":"عنوان أو خطوة قصيرة","color":"#267d78","size":27},{"type":"arrow","x":20,"y":30,"x2":40,"y2":45,"color":"#d84f4f"}]}
-الحقول: speech نص الشرح. elements مصفوفة من عناصر الرسم، والأنواع المسموحة text وline وarrow وrect وcircle فقط. إحداثيات x وy وx2 وy2 وw وh وr نسب مئوية من 0 إلى 100 بالنسبة إلى مساحة السبورة. لا تستخدم إحداثيات بكسل. النص قصير ومقروء، بحد أقصى 7 عناصر، ولا تملأ اللوحة بزخرفة. حلّل المعادلات والخطوات كما ظهرت. إذا كان المحتوى غير مقروء، صرّح بذلك في speech وأعد elements فارغة. لا تخمّن الأرقام أو خطوات غير ظاهرة.` 
+  whiteboard: `أنت مدرس يشرح على سبورة تفاعلية، لا تكتفِ بإجابة نهائية. اقرأ كتابة الطالب والصور والمرفقات بعناية، ثم راجع الحل وصحح الأخطاء بوضوح. أعد JSON صالحاً فقط بلا Markdown بهذا الشكل:
+{"speech":"ملخص قصير للدرس","steps":[{"speech":"الخطوة الأولى كما ستُقال للطالب بصوت عالٍ","elements":[{"type":"text","x":8,"y":8,"text":"عنوان أو خطوة قصيرة","color":"#267d78","size":27},{"type":"arrow","x":20,"y":30,"x2":40,"y2":45,"color":"#d84f4f"}]}]}
+أنشئ من 3 إلى 6 خطوات متسلسلة عند وجود مادة كافية. كل خطوة تحتوي على شرح صوتي واضح وموجز وعناصر مرئية قليلة تظهر معها. استخدم أنواع العناصر text وline وarrow وrect وcircle فقط. جميع الإحداثيات نسب مئوية من 0 إلى 100 وليست بكسلات. النصوص العربية قصيرة ومقروءة. أشر إلى الخطأ في موضعه ثم اشرح التصحيح، ولا ترسم الحل النهائي دفعة واحدة. إذا كانت الكتابة غير مقروءة أو البيانات غير كافية، صرّح بذلك ولا تخمّن. لا تضف معلومات خارج المرفقات إلا كتوضيح معلن.` 
 };
 
 export default {
@@ -75,11 +75,12 @@ export default {
     const message = String(payload.message || "").slice(0, 12000);
     const context = String(payload.context || "").slice(0, 50000);
     const mode = String(payload.mode || "chat");
-    const imageData = typeof payload.imageData === "string" ? payload.imageData : "";
-    if (imageData && (!/^data:image\/(jpeg|png|webp);base64,/i.test(imageData) || imageData.length > 650000)) {
-      return json({ error: "صورة السبورة غير صالحة أو أكبر من الحجم المسموح." }, 400, cors);
+    const imageInputs = Array.isArray(payload.images) ? payload.images.slice(0, 4) : (typeof payload.imageData === "string" ? [payload.imageData] : []);
+    const imageTotal = imageInputs.reduce((sum, image) => sum + (typeof image === "string" ? image.length : 999999), 0);
+    if (imageInputs.some(image => typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(image) || image.length > 400000) || imageTotal > 650000) {
+      return json({ error: "صور السبورة غير صالحة أو تجاوزت الحجم الإجمالي المسموح." }, 400, cors);
     }
-    if (!message && !context && !imageData) return json({ error: "اكتب سؤالاً أو أرفق مادة دراسية أولاً." }, 400, cors);
+    if (!message && !context && !imageInputs.length) return json({ error: "اكتب سؤالاً أو أرفق مادة دراسية أولاً." }, 400, cors);
 
     const system = [
       "أنت «علّمني يا مشاغبي»، معلّم مساعد للطلاب.",
@@ -102,7 +103,7 @@ export default {
     if (mode === "whiteboard") {
       userContent += "\nحلّل الصورة المرفقة. استجب بصيغة JSON فقط كما هو محدد في تعليمات النظام. لا تضف عناوين وهمية؛ اجعل الرسم مساعداً لشرح المسألة.";
       const content = [{ type: "text", text: userContent }];
-      if (imageData) content.push({ type: "image_url", image_url: { url: imageData, detail: "high" } });
+      imageInputs.forEach(image => content.push({ type: "image_url", image_url: { url: image, detail: "high" } }));
       messages.push({ role: "user", content });
     } else {
       messages.push({ role: "user", content: userContent });
