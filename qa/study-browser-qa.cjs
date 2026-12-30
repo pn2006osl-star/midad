@@ -246,6 +246,19 @@ async function readNotebook(page) {
     assert.equal(workerCalls >= 3, true, 'mock AI worker should receive whiteboard, cards and quiz requests');
     assert.deepEqual(errors, [], 'browser should not report uncaught page errors');
     console.log('PASS: no uncaught browser errors');
+
+    const recoveryContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await recoveryContext.addInitScript(() => {
+      localStorage.setItem('mushaghibi.study.v1', JSON.stringify({ materials: null, cards: {}, notes: 'broken', tasks: null, settings: 'invalid' }));
+    });
+    const recoveryPage = await recoveryContext.newPage();
+    const recoveryErrors = [];
+    recoveryPage.on('pageerror', error => recoveryErrors.push(error.message));
+    await recoveryPage.goto('http://127.0.0.1:4174/study/index.html', { waitUntil: 'load' });
+    assert.match(await recoveryPage.locator('#viewContent').textContent(), /نظرة عامة/);
+    assert.deepEqual(recoveryErrors, [], 'invalid local state must recover without crashing the app');
+    console.log('PASS: malformed local state is normalized and the app recovers');
+    await recoveryContext.close();
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
