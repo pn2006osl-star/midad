@@ -206,6 +206,9 @@ async function readNotebook(page) {
     await page.locator('[data-action="nextQuestion"]').click();
     assert.match(await page.locator('.quiz-question').textContent(), /سؤال ثانٍ/);
     console.log('PASS: generated quiz, answer reveal, score selection and next question');
+    await page.locator('[data-action="revealAnswer"]').click();
+    await page.locator('[data-action="nextQuestion"]').click();
+    await page.locator('.modal-close').click();
 
     invalidQuizAnswer = true;
     await page.locator('.sidebar [data-view="quiz"]').click();
