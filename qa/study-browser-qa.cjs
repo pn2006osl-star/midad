@@ -224,6 +224,8 @@ async function readNotebook(page) {
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    const reopenedBoardState = await page.evaluate(async () => ({ label: document.querySelector('#boardPageLabel')?.textContent, archive: (await window.MushaghibiLesson.exportHistory()).find(r => r.title.includes('راجع خطوات الحل'))?.boardData }));
+    assert.match(reopenedBoardState.label || '', /صفحة 2 من 2/, 'opening an archived lesson should resume on its latest page; current label: ' + reopenedBoardState.label + ', archived index: ' + (reopenedBoardState.archive && reopenedBoardState.archive.pageIndex) + ', page count: ' + (reopenedBoardState.archive && reopenedBoardState.archive.pages.length));
     assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().totalSteps), 2, 'saved lesson archive should retain its step sequence');
     console.log('PASS: saved lesson history can be reopened after reload and supports new boards');
     console.log('PASS: notebook pages and attached image background survive reload');
