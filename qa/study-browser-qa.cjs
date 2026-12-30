@@ -261,7 +261,7 @@ async function readNotebook(page) {
     await recoveryPage.locator('[data-view="whiteboard"]').first().click();
     await recoveryPage.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة'));
     await recoveryPage.evaluate(async () => window.MushaghibiBoard.importData({
-      pages: [{ id: 'hostile-page', title: 'بيانات اختبار', backgroundData: 'javascript:alert(1)', items: [
+      pages: [null, { id: 'hostile-page', title: 'بيانات اختبار', backgroundData: 'javascript:alert(1)', items: [
         { kind: 'shape', type: 'script', text: '<img src=x onerror=alert(1)>' },
         { kind: 'stroke', tool: 'unknown', width: 9999, points: [{ x: 999999, y: -100 }] }
       ] }], pageIndex: 0
