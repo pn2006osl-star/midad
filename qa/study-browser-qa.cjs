@@ -258,7 +258,7 @@ async function readNotebook(page) {
     assert.match(await recoveryPage.locator('#viewContent').textContent(), /نظرة عامة/);
     assert.deepEqual(recoveryErrors, [], 'invalid local state must recover without crashing the app');
     console.log('PASS: malformed local state is normalized and the app recovers');
-    await recoveryPage.locator('[data-view="whiteboard"]').first().click();
+    await recoveryPage.locator('#mobileNav [data-view="whiteboard"]').click();
     await recoveryPage.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة'));
     await recoveryPage.evaluate(async () => window.MushaghibiBoard.importData({
       pages: [null, { id: 'hostile-page', title: 'بيانات اختبار', backgroundData: 'javascript:alert(1)', items: [
