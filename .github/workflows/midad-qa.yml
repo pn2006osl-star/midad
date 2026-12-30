@@ -24,5 +24,7 @@ jobs:
           npm init -y
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-      - name: Run browser-level tests
+      - name: Run Midad browser-level tests
         run: node qa/midad-browser-qa.cjs
+      - name: Run Mushaghibi study app browser tests
+        run: node qa/study-browser-qa.cjs
