@@ -189,7 +189,8 @@ async function readNotebook(page) {
       buffer: Buffer.from('الذرة تتكون من نواة تحتوي على بروتونات ونيوترونات. تتحرك الإلكترونات حول النواة في مستويات طاقة مختلفة. يزداد عدد البروتونات بزيادة العدد الذري.', 'utf8')
     });
     await page.waitForSelector('.file-row strong');
-    await page.locator('.file-row [data-action="generateCards"]').click();
+    await page.locator('.file-row [data-action="openMaterial"]').click();
+    await page.locator('#modalBody [data-action="generateCards"]').click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')).cards.length >= 2);
     console.log('PASS: text upload extraction and AI-generated flashcards');
 
@@ -225,6 +226,7 @@ async function readNotebook(page) {
     const backupPath = await download.path();
     const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert.equal(backup.settings.workerToken, undefined, 'backup must not export AI access token');
+    assert.ok(backup.whiteboard && backup.whiteboard.pages.length === 2, 'backup must include all whiteboard pages and backgrounds');
     console.log('PASS: backup excludes the private AI worker token');
 
     assert.equal(workerCalls >= 3, true, 'mock AI worker should receive whiteboard, cards and quiz requests');
