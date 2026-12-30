@@ -42,6 +42,11 @@ function makeRequest({ method = 'POST', body = {}, token = 'test-access-token', 
   const preflight = await worker.fetch(makeRequest({ method: 'OPTIONS' }), env);
   assert.equal(preflight.status, 204, 'CORS preflight should be accepted for the configured origin');
 
+  const invalidJsonRoot = await worker.fetch(makeRequest({ body: null }), env);
+  assert.equal(invalidJsonRoot.status, 400, 'JSON null must be rejected as a malformed request object');
+  const invalidJsonArray = await worker.fetch(makeRequest({ body: ['hello'] }), env);
+  assert.equal(invalidJsonArray.status, 400, 'JSON arrays must be rejected as malformed request objects');
+
   const unauthorized = await worker.fetch(makeRequest({ token: 'wrong-token', body: { message: 'hello' } }), env);
   assert.equal(unauthorized.status, 401);
   assert.equal((await unauthorized.json()).error, 'رمز الوصول غير صحيح.');
