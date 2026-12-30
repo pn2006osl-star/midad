@@ -208,6 +208,7 @@ async function readNotebook(page) {
     await page.reload({ waitUntil: 'load' });
     await page.locator('#mobileNav [data-view="whiteboard"]').click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 2 من 2'));
+    await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
     notebook = await readNotebook(page);
     assert.equal(notebook.pages.length, 2, 'multiple pages should persist across reload');
     assert.ok(notebook.pages[0].items.some(item => item.kind === 'shape'), 'AI annotation should persist');
