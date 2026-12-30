@@ -140,7 +140,11 @@
     } catch (error) {
       setResponse("تعذر فتح التخزين المحلي المتقدم. سيحاول التطبيق استخدام التخزين الاحتياطي: " + error.message);
       const old = readLegacy();
-      if (old && Array.isArray(old.pages)) pages = old.pages;
+      if (old && Array.isArray(old.pages)) pages = old.pages.slice(0, MAX_PAGES).map((p, i) => ({
+        id: String(p.id || uid()), title: String(p.title || ("صفحة " + (i + 1))).slice(0, 80),
+        items: Array.isArray(p.items) ? p.items.slice(-1200).map(sanitizeBoardItem).filter(Boolean) : [],
+        backgroundData: safeBackground(p.backgroundData)
+      }));
     }
     if (!pages.length) pages = [blankPage("الصفحة الأولى")];
     await activatePage(pageIndex, false);
