@@ -1,0 +1,15 @@
+{
+  "name": "مِشاغبي — مساحة الدراسة",
+  "short_name": "مِشاغبي",
+  "description": "منصة عربية لتنظيم الدراسة وشرح المواد والاختبارات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f1",
+  "theme_color": "#172c38",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
