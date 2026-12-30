@@ -13,7 +13,7 @@
 
   let dbPromise, active = { id: newId(), title: "درس جديد", messages: [] };
   let attachments = [], steps = [], stepIndex = -1, rate = 1, muted = false, paused = false, drawingMode = true;
-  let utterance = null, silentTimer = null, saveTimer = null, recognition = null, wiredRoot = null, savingArchive = false;
+  let utterance = null, silentTimer = null, saveTimer = null, recognition = null, wiredRoot = null, savingArchive = false, suppressNextBoardChange = false;
 
   function newId() { return "lesson-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]); }
@@ -370,6 +370,18 @@
     setNarration("ابدأ بالرسم أو ارفع مسألة ثم اسأل المعلّم. سيُحفظ الدرس تلقائياً.");
     updateControls();
   }
+  async function clearHistory() {
+    clearTimeout(saveTimer);
+    cancelSpeech();
+    const records = await allRecords();
+    for (const record of records) await remove(record.id);
+    steps = []; stepIndex = -1; paused = false; attachments = [];
+    active = { id: newId(), title: "درس جديد", messages: [] };
+    suppressNextBoardChange = true;
+    updateTitle(); renderFiles(); updateControls();
+    const status = document.getElementById("wb-save-state");
+    if (status) status.textContent = "تم مسح سجل اللوحات";
+  }
   async function deleteBoard(id) {
     await remove(id);
     if (id === active.id) await newBoard();
@@ -468,7 +480,7 @@
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") document.getElementById("wb-history-modal")?.classList.remove("open");
   });
-  window.addEventListener("mushaghibi:board-changed", () => { if (!savingArchive) queueSave(); });
+  window.addEventListener("mushaghibi:board-changed", () => { if (suppressNextBoardChange) { suppressNextBoardChange = false; return; } if (!savingArchive) queueSave(); });
   window.addEventListener("mushaghibi:board-question", event => {
     const prompt = String(event.detail && event.detail.prompt || "").trim();
     if (prompt) {
@@ -491,6 +503,7 @@
     getPendingImages: () => attachments.map(item => item.data),
     clearPendingImages: () => { attachments = []; renderFiles(); },
     exportHistory: async () => (await allRecords()).slice(0, MAX_HISTORY),
+    clearHistory,
     importHistory: async records => {
       if (!Array.isArray(records)) return;
       for (const r of records.filter(x => x && typeof x.id === "string" && x.boardData && Array.isArray(x.boardData.pages)).slice(0, MAX_HISTORY)) {
