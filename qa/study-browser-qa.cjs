@@ -227,7 +227,21 @@ async function readNotebook(page) {
     const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert.equal(backup.settings.workerToken, undefined, 'backup must not export AI access token');
     assert.ok(backup.whiteboard && backup.whiteboard.pages.length === 2, 'backup must include all whiteboard pages and backgrounds');
-    console.log('PASS: backup excludes the private AI worker token');
+    await page.evaluate(() => window.MushaghibiBoard.reset());
+    await page.locator('#backupInput').setInputFiles(backupPath);
+    await page.waitForFunction(async () => {
+      const r = indexedDB.open('mushaghibi-study', 1);
+      const db = await new Promise(resolve => { r.onsuccess = () => resolve(r.result); });
+      const value = await new Promise(resolve => {
+        const g = db.transaction('whiteboards', 'readonly').objectStore('whiteboards').get('main');
+        g.onsuccess = () => resolve(g.result);
+      });
+      db.close();
+      return value && value.pages.length === 2 && !!value.pages[1].backgroundData;
+    });
+    const restoredToken = await page.evaluate(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')).settings.workerToken);
+    assert.equal(restoredToken, 'qa-token', 'restoring backup must preserve the current AI token');
+    console.log('PASS: backup excludes access token and restores all whiteboard pages');
 
     assert.equal(workerCalls >= 3, true, 'mock AI worker should receive whiteboard, cards and quiz requests');
     assert.deepEqual(errors, [], 'browser should not report uncaught page errors');
