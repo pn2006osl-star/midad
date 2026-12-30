@@ -465,6 +465,7 @@
     const el = event.target.closest("[data-lesson-action]");
     if (!el) return;
     const action = el.dataset.lessonAction;
+    if ((action === "history" || action === "new-board") && el.closest(".whiteboard-layout")) return;
     if (action === "history") showHistory();
     else if (action === "new-board") await newBoard();
     else if (action === "close-history") document.getElementById("wb-history-modal")?.classList.remove("open");
