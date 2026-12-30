@@ -216,7 +216,7 @@ async function readNotebook(page) {
     await page.locator('[data-lesson-action="history"]').first().click();
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
-    await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 2 من 2'));
     assert.match(await page.locator('#boardPageLabel').textContent(), /صفحة 2 من 2/, 'opening the original archived lesson should restore both pages before starting a new board');
     await page.locator('[data-lesson-action="new-board"]').first().click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
@@ -226,7 +226,7 @@ async function readNotebook(page) {
     const beforeReopenArchive = await page.evaluate(async () => { const record = (await window.MushaghibiLesson.exportHistory()).find(r => r.title.includes('راجع خطوات الحل')); return { pages: record?.boardData?.pages?.length, pageIndex: record?.boardData?.pageIndex }; });
     assert.equal(beforeReopenArchive.pages, 2, 'creating a new board must not overwrite the previous lesson archive: ' + JSON.stringify(beforeReopenArchive));
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
-    await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 2 من 2'));
     const reopenedBoardState = await page.evaluate(async () => ({ label: document.querySelector('#boardPageLabel')?.textContent, archive: (await window.MushaghibiLesson.exportHistory()).find(r => r.title.includes('راجع خطوات الحل'))?.boardData }));
     assert.match(reopenedBoardState.label || '', /صفحة 2 من 2/, 'opening an archived lesson should resume on its latest page; current label: ' + reopenedBoardState.label + ', archived index: ' + (reopenedBoardState.archive && reopenedBoardState.archive.pageIndex) + ', page count: ' + (reopenedBoardState.archive && reopenedBoardState.archive.pages.length));
     assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().totalSteps), 2, 'saved lesson archive should retain its step sequence');
