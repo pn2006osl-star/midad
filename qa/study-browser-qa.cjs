@@ -59,6 +59,7 @@ async function readNotebook(page) {
   const errors = [];
   let workerCalls = 0;
   let invalidQuizAnswer = false;
+  const whiteboardPayloads = [];
   try {
     browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
     const context = await browser.newContext({
@@ -88,9 +89,13 @@ async function readNotebook(page) {
       const payload = route.request().postDataJSON();
       let reply;
       if (payload.mode === 'whiteboard') {
+        whiteboardPayloads.push(payload);
         reply = JSON.stringify({
           speech: 'لاحظت خطأ في ترتيب الخطوات. ابدأ بعزل المتغير ثم عوّض بالقيمة.',
-          elements: [{ type: 'text', x: 8, y: 9, text: 'راجع ترتيب الخطوات', color: '#d84f4f', size: 25 }]
+          steps: [
+            { speech: 'أولاً، لاحظ موضع الخطأ في ترتيب الخطوات.', elements: [{ type: 'text', x: 8, y: 9, text: 'راجع ترتيب الخطوات', color: '#d84f4f', size: 25 }] },
+            { speech: 'ثانياً، اعزل المتغير ثم عوّض بالقيمة.', elements: [{ type: 'arrow', x: 20, y: 30, x2: 45, y2: 48, color: '#2878c7' }] }
+          ]
         });
       } else if (payload.mode === 'flashcards') {
         reply = JSON.stringify({ cards: [
@@ -132,8 +137,20 @@ async function readNotebook(page) {
     assert.ok(notebook.pages[0].items.length >= 1, 'drawing should be saved');
 
     await page.locator('#boardQuestion').fill('راجع خطوات الحل المرسومة.');
+    const lessonImage = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 16; c.height = 12; const x = c.getContext('2d'); x.fillStyle = '#f4c45a'; x.fillRect(0,0,16,12); return c.toDataURL('image/png'); });
+    await page.locator('#lessonFiles').setInputFiles({ name: 'lesson-photo.png', mimeType: 'image/png', buffer: Buffer.from(lessonImage.split(',')[1], 'base64') });
+    await page.waitForFunction(() => document.querySelectorAll('#wb-attachments .wb-file-chip').length === 1);
     await page.locator('[data-board-action="ask"]').click();
-    await page.waitForFunction(() => document.querySelector('#boardResponse')?.textContent.includes('لاحظت خطأ'));
+    await page.waitForFunction(() => document.querySelector('#boardResponse')?.textContent.includes('أولاً، لاحظ'));
+    assert.equal(whiteboardPayloads[0].images.length, 2, 'board snapshot and attached photo should be sent together');
+    await page.waitForFunction(() => window.MushaghibiLesson?.getState().totalSteps === 2);
+    await page.locator('[data-lesson-action="speed"]').click();
+    assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().rate), 1.25);
+    await page.locator('[data-lesson-action="mute"]').click();
+    await page.locator('[data-lesson-action="pause"]').click();
+    assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().paused), true);
+    await page.locator('[data-lesson-action="next-step"]').click();
+    assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().stepIndex), 1);
     await page.waitForFunction(async () => {
       const request = indexedDB.open('mushaghibi-study', 1);
       const db = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
@@ -144,7 +161,7 @@ async function readNotebook(page) {
       db.close();
       return value && value.pages[0].items.some(item => item.kind === 'shape');
     });
-    console.log('PASS: pen drawing persists and mock vision tutor adds a visual annotation');
+    console.log('PASS: pen drawing, image attachment, step-by-step tutor and audio controls');
 
     await page.locator('[data-board-action="newPage"]').click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 2 من 2'));
@@ -179,6 +196,17 @@ async function readNotebook(page) {
     assert.equal(notebook.pages.length, 2, 'multiple pages should persist across reload');
     assert.ok(notebook.pages[0].items.some(item => item.kind === 'shape'), 'AI annotation should persist');
     assert.ok(notebook.pages[1].backgroundData, 'image background should persist');
+    await page.locator('[data-lesson-action="history"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
+    await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
+    await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    await page.locator('[data-lesson-action="new-board"]').click();
+    await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
+    await page.locator('[data-lesson-action="history"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
+    await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
+    await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    console.log('PASS: saved lesson history can be reopened after reload and supports new boards');
     console.log('PASS: notebook pages and attached image background survive reload');
 
     await page.locator('[data-board-action="prevPage"]').click();
