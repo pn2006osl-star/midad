@@ -12,7 +12,7 @@
   const rates = [1, 1.25, 1.5, 0.75];
 
   let dbPromise, active = { id: newId(), title: "درس جديد", messages: [] };
-  let attachments = [], steps = [], stepIndex = -1, rate = 1, muted = false, paused = false;
+  let attachments = [], steps = [], stepIndex = -1, rate = 1, muted = false, paused = false, drawingMode = true;
   let utterance = null, silentTimer = null, saveTimer = null, recognition = null, wiredRoot = null, savingArchive = false;
 
   function newId() { return "lesson-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
@@ -87,6 +87,7 @@
       id: active.id, title: String(active.title || "درس بدون عنوان").slice(0, 110),
       prompt: String(active.prompt || "").slice(0, 700),
       summary: String(active.summary || "").slice(0, 1800),
+      steps: (active.steps || steps || []).slice(0, 8).map(s => ({ speech: String(s.speech || "").slice(0, 2400), elements: Array.isArray(s.elements) ? s.elements.slice(0, 8) : [] })),
       updatedAt: Date.now(),
       messages: (active.messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 5000) })),
       boardData: data
@@ -121,6 +122,8 @@
     const count = document.getElementById("wb-step-count");
     const bar = document.getElementById("wb-progress-bar");
     const prev = document.querySelector('[data-lesson-action="prev-step"]');
+    const replay = document.querySelector('[data-lesson-action="replay"]');
+    if (replay) replay.disabled = !steps.length;
     const next = document.querySelector('[data-lesson-action="next-step"]');
     if (pause) pause.textContent = paused ? "▶ متابعة" : "Ⅱ إيقاف مؤقت";
     if (mute) mute.textContent = muted ? "🔇 الصوت مكتوم" : "🔊 الصوت يعمل";
@@ -194,6 +197,7 @@
     }));
     stepIndex = 0;
     active.summary = steps.map(s => s.speech).join("\n").slice(0, 1800);
+    active.steps = steps;
     showStep(0, true);
     saveActive().catch(() => {});
   }
@@ -349,8 +353,8 @@
     if (!record) return;
     cancelSpeech();
     await board.importData(record.boardData);
-    active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [] };
-    steps = []; stepIndex = -1; attachments = []; renderFiles(); updateTitle();
+    active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [], steps: Array.isArray(record.steps) ? record.steps.slice(0, 8) : [] };
+    steps = active.steps; stepIndex = steps.length ? 0 : -1; attachments = []; renderFiles(); updateTitle();
     setNarration(active.summary || active.prompt || "تم فتح الدرس المحفوظ. أضف سؤال متابعة.");
     document.getElementById("wb-history-modal")?.classList.remove("open");
     updateControls();
@@ -381,7 +385,7 @@
       '<div class="wb-lesson-head"><div class="wb-lesson-brand"><span class="ai-avatar">🧠</span><div><strong>علّمني يا مشاغبي</strong><small id="wb-board-title">درس جديد</small></div></div><div class="wb-lesson-head-actions"><button class="btn btn-outline btn-sm" data-lesson-action="history">لوحاتي</button><button class="btn btn-primary btn-sm" data-lesson-action="new-board">＋ جديد</button></div></div>' +
       '<div class="wb-tutor-controls"><button class="wb-control" data-lesson-action="pause">Ⅱ إيقاف مؤقت</button><button class="wb-control" data-lesson-action="mute">🔊 الصوت يعمل</button><button class="wb-control" id="wb-speed" data-lesson-action="speed">1×</button></div>' +
       '<div class="wb-step-meta"><span id="wb-step-count">بانتظار سؤالك</span><span id="wb-save-state">حفظ تلقائي</span></div><div class="wb-progress-track"><span id="wb-progress-bar"></span></div>' +
-      '<div class="wb-narration-wrap"><div class="wb-narration-label">شرح المعلّم</div><div id="boardResponse" class="board-response">ارسم حلك أو أرفق صورة للمسألة، ثم اكتب سؤالك. سيقرأ المعلّم ما أرسلته ويشرح على السبورة خطوة بخطوة.</div><div class="wb-step-buttons"><button class="btn btn-outline btn-sm" data-lesson-action="prev-step" disabled>السابق</button><button class="btn btn-light btn-sm" data-lesson-action="follow">اتبع الرسم</button><button class="btn btn-primary btn-sm" data-lesson-action="next-step" disabled>التالي</button></div></div>' +
+      '<div class="wb-narration-wrap"><div class="wb-narration-label">شرح المعلّم</div><div id="boardResponse" class="board-response">ارسم حلك أو أرفق صورة للمسألة، ثم اكتب سؤالك. سيقرأ المعلّم ما أرسلته ويشرح على السبورة خطوة بخطوة.</div><div class="wb-step-buttons"><button class="btn btn-outline btn-sm" data-lesson-action="prev-step" disabled>السابق</button><button class="btn btn-light btn-sm" data-lesson-action="replay" disabled>إعادة الشرح</button><button class="btn btn-light btn-sm" data-lesson-action="follow">اتبع الرسم</button><button class="btn btn-primary btn-sm" data-lesson-action="next-step" disabled>التالي</button></div></div>' +
       '<div class="wb-composer"><div class="wb-composer-title">اسأل عن الحل أو اطلب توضيحاً</div><div class="wb-composer-input"><button class="wb-pen-prompt" data-lesson-action="pen" title="اكتب على السبورة">✎</button><textarea id="boardQuestion" placeholder="مثلاً: حل هذه المسألة خطوة بخطوة، وأين أخطأت؟"></textarea></div><div id="wb-attachments" class="wb-attachments"></div><input id="lessonFiles" type="file" accept="image/*,.pdf,application/pdf" multiple hidden><input type="file" id="boardAttachment" accept="image/*,.pdf,application/pdf" hidden>' +
       '<div class="wb-compose-actions"><div><button class="wb-control" data-lesson-action="attach">＋ صورة / PDF</button><button class="wb-control" data-lesson-action="mic">🎙</button></div><button class="btn btn-primary" data-board-action="ask">إرسال السؤال</button></div><div class="wb-compose-hint">ارسم أثناء الشرح، وأرسل عدة صور أو صفحات PDF مع السؤال.</div></div>' +
       '<div class="wb-privacy-note">الرسم والمرفقات تبقى على جهازك، ولا تُرسل إلى المعلّم إلا عند إرسال السؤال.</div></aside>';
@@ -402,14 +406,19 @@
       else if (action === "attach") root.querySelector("#lessonFiles").click();
       else if (action === "mic") mic();
       else if (action === "pen") {
-        root.querySelector('[data-board-tool="pen"]')?.click();
+        drawingMode = !drawingMode;
+        board.setDrawingMode(drawingMode);
+        el.textContent = drawingMode ? "✎" : "↖";
+        el.title = drawingMode ? "إيقاف الكتابة" : "تفعيل الكتابة";
+        if (drawingMode) root.querySelector('[data-board-tool="pen"]')?.click();
         const status = document.getElementById("boardStatus");
-        if (status) status.textContent = "اكتب على السبورة بإصبعك أو القلم ثم أرسل سؤالك.";
+        if (status) status.textContent = drawingMode ? "وضع الكتابة مفعّل" : "وضع الكتابة متوقف؛ يمكنك تحريك الصفحة.";
       }
       else if (action === "pause") togglePause();
       else if (action === "mute") toggleMute();
       else if (action === "speed") changeRate();
       else if (action === "prev-step") showStep(stepIndex - 1, true);
+      else if (action === "replay") showStep(0, true);
       else if (action === "next-step") nextStep();
       else if (action === "follow") document.getElementById("studyBoard")?.scrollIntoView({ behavior: "smooth", block: "center" });
       else if (action === "remove-file") { attachments.splice(Number(el.dataset.index), 1); renderFiles(); }
