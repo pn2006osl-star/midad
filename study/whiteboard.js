@@ -117,7 +117,8 @@
 
   function persist() {
     syncCurrentPage();
-    const documentData = { version: 2, pages: pages, pageIndex: pageIndex, updatedAt: Date.now() };
+    const stablePages = pages.map(page => ({ id: page.id, title: page.title, backgroundData: page.backgroundData, items: (page.items || []).map(item => item.kind === "stroke" ? ({ ...item, points: (item.points || []).map(point => ({ x: point.x, y: point.y })) }) : ({ ...item })) }));
+    const documentData = { version: 2, pages: stablePages, pageIndex: pageIndex, updatedAt: Date.now() };
     saveQueue = saveQueue.then(async () => {
       try {
         await writeDocument(documentData);
@@ -288,6 +289,7 @@
   }
 
   function onPointerDown(event) {
+    if (!hydrated) { setStatus("جاري تحميل دفتر السبورة..."); return; }
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     const p = point(event);
@@ -396,6 +398,7 @@
 
   async function importPdf(file) {
     if (!file || !(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) { setResponse("اختر ملف PDF."); return; }
+    if (pages.length >= MAX_PAGES) throw new Error("وصلت إلى الحد الأقصى لصفحات الدفتر.");
     if (!window.pdfjsLib) {
       await new Promise((resolve, reject) => {
         const script = document.createElement("script");
@@ -406,7 +409,7 @@
     }
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const doc = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    const count = Math.min(doc.numPages, MAX_PDF_PAGES, MAX_PAGES - pages.length + 1);
+    const count = Math.min(doc.numPages, MAX_PDF_PAGES, MAX_PAGES - pages.length);
     if (count < 1) throw new Error("لا توجد مساحة لإضافة صفحات أخرى.");
     const added = [];
     for (let index = 1; index <= count; index++) {
@@ -440,6 +443,7 @@
   }
 
   function snapshot() {
+    if (!canvas) throw new Error("السبورة غير جاهزة بعد.");
     const out = document.createElement("canvas");
     let scale = Math.min(1, 1050 / WIDTH);
     let data = "";
@@ -539,6 +543,7 @@
       const actionButton = event.target.closest("[data-board-action]");
       if (!actionButton) return;
       const action = actionButton.dataset.boardAction;
+      if (!hydrated) { setStatus("جاري تحميل دفتر السبورة..."); return; }
       if (action === "undo") undo();
       else if (action === "clear") clearPage();
       else if (action === "prevPage") await activatePage(pageIndex - 1, true);
