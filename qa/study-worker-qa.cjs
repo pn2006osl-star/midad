@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const workerPath = path.resolve(__dirname, '..', 'study', 'ai-worker.js');
-const source = fs.readFileSync(workerPath, 'utf8').replace(/^\s*export default\s*\{/, 'return {');
+const source = fs.readFileSync(workerPath, 'utf8').replace(/\bexport default\s*\{/, 'return {');
 
 const upstreamCalls = [];
 async function fakeFetch(url, options) {
