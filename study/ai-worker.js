@@ -28,7 +28,8 @@ const modeInstructions = {
   explain: "اشرح المادة بتسلسل تدريجي: الفكرة الأساسية، المصطلحات، العلاقات، القوانين، ثم مراجعة قصيرة. لا تختلق معلومات غير موجودة في المصدر. إذا كانت هناك خطوة ناقصة فقل ذلك.",
   flashcards: "حوّل النص إلى بطاقات سؤال وجواب مفيدة للاسترجاع النشط. أخرج JSON صالحاً فقط بالشكل {\"cards\":[{\"front\":\"...\",\"back\":\"...\"}]}. اجعل الإجابات دقيقة ومختصرة، ولا تستخدم إلا النص المصدر.",
   quiz: "أنشئ أسئلة اختيار من متعدد من المادة حصراً. أخرج JSON صالحاً فقط بالشكل {\"questions\":[{\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":0,\"answerText\":\"...\",\"explanation\":\"...\"}]}. answer هو رقم الخيار الصحيح بدءاً من الصفر. لا تجعل أكثر من خيار صحيحاً ولا تضف معلومات خارج النص.",
-  chat: "أجب كمدرّس صبور ودقيق. اشرح السبب والخطوات لا النتيجة فقط. استخدم العربية الواضحة ويمكنك استعمال اللهجة العراقية الخفيفة عند ملاءمتها. إذا كان السؤال عن مادة مرفوعة فالتزم بالمصدر وميّز أي معلومة خارجية بوضوح."
+  chat: "أجب كمدرّس صبور ودقيق. اشرح السبب والخطوات لا النتيجة فقط. استخدم العربية الواضحة ويمكنك استعمال اللهجة العراقية الخفيفة عند ملاءمتها. إذا كان السؤال عن مادة مرفوعة فالتزم بالمصدر وميّز أي معلومة خارجية بوضوح.",
+  whiteboard: "أنت تحلل صورة سبورة طالب وتشرح خطواته. أعد JSON صالحاً فقط دون Markdown بهذا الشكل: {\\\"speech\\\":\\\"شرح عربي واضح وملاحظات على الحل\\\",\\\"elements\\\":[{\\\"type\\\":\\\"text\\\",\\\"x\\\":8,\\\"y\\\":8,\\\"text\\\":\\\"عنوان أو خطوة\\\",\\\"color\\\":\\\"#267d78\\\",\\\"size\\\":28},{\\\"type\\\":\\\"arrow\\\",\\\"x\\\":20,\\\"y\\\":30,\\\"x2\\\":40,\\\"y2\\\":45,\\\"color\\\":\\\"#d84f4f\\\"}]}. x و y و x2 و y2 نسب مئوية من 0 إلى 100 على مساحة السبورة. type يقبل text أو line أو arrow أو rect أو circle فقط. أنشئ من 2 إلى 7 عناصر مرئية عند الحاجة. اشرح الخطأ إن وجد، ولا تزعم رؤية تفاصيل غير واضحة. إذا لم تظهر كتابة مفهومة قل ذلك في speech وأعد elements فارغة."
 };
 
 export default {
@@ -53,12 +54,12 @@ export default {
     }
 
     const declaredLength = Number(request.headers.get("Content-Length") || 0);
-    if (declaredLength > 85000) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413, cors);
+    if (declaredLength > 800000) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413, cors);
 
     let payload;
     try {
       const raw = await request.text();
-      if (raw.length > 85000) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413, cors);
+      if (raw.length > 800000) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413, cors);
       payload = JSON.parse(raw);
     } catch {
       return json({ error: "Invalid JSON request." }, 400, cors);
@@ -67,7 +68,11 @@ export default {
     const message = String(payload.message || "").slice(0, 12000);
     const context = String(payload.context || "").slice(0, 50000);
     const mode = String(payload.mode || "chat");
-    if (!message && !context) return json({ error: "اكتب سؤالاً أو أرفق مادة دراسية أولاً." }, 400, cors);
+    const imageData = typeof payload.imageData === "string" ? payload.imageData : "";
+    if (imageData && (!/^data:image\\/(jpeg|png|webp);base64,/i.test(imageData) || imageData.length > 650000)) {
+      return json({ error: "صورة السبورة غير صالحة أو أكبر من الحجم المسموح." }, 400, cors);
+    }
+    if (!message && !context && !imageData) return json({ error: "اكتب سؤالاً أو أرفق مادة دراسية أولاً." }, 400, cors);
 
     const system = [
       "أنت «علّمني يا مشاغبي»، معلّم مساعد للطلاب.",
@@ -87,7 +92,14 @@ export default {
 
     let userContent = message;
     if (context) userContent += "\n\n--- بداية المادة الدراسية ---\n" + context + "\n--- نهاية المادة الدراسية ---";
-    messages.push({ role: "user", content: userContent });
+    if (mode === "whiteboard") {
+      userContent += "\nحلّل الصورة المرفقة. استجب بصيغة JSON فقط كما هو محدد في تعليمات النظام. لا تضف عناوين وهمية؛ اجعل الرسم مساعداً لشرح المسألة.";
+      const content = [{ type: "text", text: userContent }];
+      if (imageData) content.push({ type: "image_url", image_url: { url: imageData, detail: "high" } });
+      messages.push({ role: "user", content });
+    } else {
+      messages.push({ role: "user", content: userContent });
+    }
 
     const base = String(env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
     let upstream;
@@ -101,8 +113,8 @@ export default {
         body: JSON.stringify({
           model: env.AI_MODEL,
           messages,
-          temperature: mode === "quiz" || mode === "flashcards" ? 0.2 : 0.45,
-          max_tokens: 3000
+          temperature: mode === "quiz" || mode === "flashcards" || mode === "whiteboard" ? 0.2 : 0.45,
+          max_tokens: mode === "whiteboard" ? 2200 : 3000
         })
       });
     } catch {
