@@ -353,7 +353,9 @@
     const record = (await allRecords()).find(r => r.id === id);
     if (!record) return;
     cancelSpeech();
-    await board.importData(record.boardData);
+    const restoreData = JSON.parse(JSON.stringify(record.boardData));
+    if (Array.isArray(restoreData.pages) && restoreData.pages.length) restoreData.pageIndex = Math.max(0, restoreData.pages.length - 1);
+    await board.importData(restoreData);
     active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [], steps: Array.isArray(record.steps) ? record.steps.slice(0, 8) : [] };
     try { localStorage.setItem("mushaghibi-active-lesson-id", active.id); } catch (_) {}
     steps = active.steps; stepIndex = steps.length ? 0 : -1; attachments = []; renderFiles(); updateTitle();
