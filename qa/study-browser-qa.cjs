@@ -125,6 +125,10 @@ async function readNotebook(page) {
     await page.locator('#mobileNav [data-view="whiteboard"]').click();
     await page.waitForFunction(() => !!document.querySelector('#studyBoard') && document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
     await page.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة'));
+    await page.locator('[data-lesson-action="pen"]').click();
+    assert.equal(await page.locator('[data-lesson-action="pen"]').textContent(), '↖', 'the pen control should switch to pan mode');
+    await page.locator('[data-lesson-action="pen"]').click();
+    assert.equal(await page.locator('[data-lesson-action="pen"]').textContent(), '✎', 'the pen control should return to draw mode');
     const canvas = page.locator('#studyBoard');
     const box = await canvas.boundingBox();
     await page.mouse.move(box.x + 28, box.y + 35);
@@ -157,6 +161,8 @@ async function readNotebook(page) {
     assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().paused), true);
     await page.locator('[data-lesson-action="next-step"]').click();
     assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().stepIndex), 1);
+    await page.locator('[data-lesson-action="replay"]').click();
+    assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().stepIndex), 0, 'replay should restore the first explanation step');
     await page.waitForFunction(async () => {
       const request = indexedDB.open('mushaghibi-study', 1);
       const db = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
@@ -213,6 +219,7 @@ async function readNotebook(page) {
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
+    assert.equal(await page.evaluate(() => window.MushaghibiLesson.getState().totalSteps), 2, 'saved lesson archive should retain its step sequence');
     console.log('PASS: saved lesson history can be reopened after reload and supports new boards');
     console.log('PASS: notebook pages and attached image background survive reload');
 
