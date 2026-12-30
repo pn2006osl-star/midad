@@ -68,6 +68,9 @@ export default {
     } catch {
       return json({ error: "Invalid JSON request." }, 400, cors);
     }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return json({ error: "يجب أن يكون الطلب كائناً بصيغة JSON." }, 400, cors);
+    }
 
     const message = String(payload.message || "").slice(0, 12000);
     const context = String(payload.context || "").slice(0, 50000);
