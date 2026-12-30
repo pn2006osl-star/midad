@@ -592,12 +592,50 @@
     persist(); redraw();
   }
 
+  async function exportDocument() {
+    syncCurrentPage();
+    await persist();
+    return JSON.parse(JSON.stringify({ version: 2, pages: pages, pageIndex: pageIndex, updatedAt: Date.now() }));
+  }
+
+  async function importDocument(documentData) {
+    if (!documentData || !Array.isArray(documentData.pages) || !documentData.pages.length) throw new Error("نسخة السبورة الاحتياطية غير صالحة.");
+    pages = documentData.pages.slice(0, MAX_PAGES).map((page, index) => ({
+      id: String(page.id || uid()),
+      title: String(page.title || ("صفحة " + (index + 1))).slice(0, 80),
+      backgroundData: typeof page.backgroundData === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(page.backgroundData) ? page.backgroundData : null,
+      items: Array.isArray(page.items) ? page.items.slice(0, 1200) : []
+    }));
+    pageIndex = Math.max(0, Math.min(pages.length - 1, Number(documentData.pageIndex) || 0));
+    await activatePage(pageIndex, false);
+    await persist();
+    localStorage.removeItem(LEGACY_KEY);
+    setStatus("تم استيراد دفتر السبورة · " + pages.length + " صفحة");
+  }
+
+  async function resetDocument() {
+    pages = [blankPage("الصفحة الأولى")];
+    pageIndex = 0;
+    items = [];
+    background = null;
+    backgroundData = null;
+    localStorage.removeItem(LEGACY_KEY);
+    await persist();
+    redraw();
+    updatePageControls();
+    setResponse("تمت إعادة ضبط دفتر السبورة.");
+    setStatus("السبورة فارغة وجاهزة");
+  }
+
   window.MushaghibiBoard = {
     markup: markup,
     init: bind,
     drawAI: drawAI,
     setResponse: setResponse,
     setStatus: setStatus,
-    snapshot: snapshot
+    snapshot: snapshot,
+    exportData: exportDocument,
+    importData: importDocument,
+    reset: resetDocument
   };
 })();
