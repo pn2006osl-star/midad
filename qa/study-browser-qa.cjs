@@ -258,7 +258,39 @@ async function readNotebook(page) {
     assert.match(await recoveryPage.locator('#viewContent').textContent(), /نظرة عامة/);
     assert.deepEqual(recoveryErrors, [], 'invalid local state must recover without crashing the app');
     console.log('PASS: malformed local state is normalized and the app recovers');
+    await recoveryPage.locator('[data-view="whiteboard"]').first().click();
+    await recoveryPage.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة'));
+    await recoveryPage.evaluate(async () => window.MushaghibiBoard.importData({
+      pages: [{ id: 'hostile-page', title: 'بيانات اختبار', backgroundData: 'javascript:alert(1)', items: [
+        { kind: 'shape', type: 'script', text: '<img src=x onerror=alert(1)>' },
+        { kind: 'stroke', tool: 'unknown', width: 9999, points: [{ x: 999999, y: -100 }] }
+      ] }], pageIndex: 0
+    }));
+    const sanitizedBoard = await readNotebook(recoveryPage);
+    assert.equal(sanitizedBoard.pages[0].items.length, 1, 'unsafe board items should be discarded');
+    assert.equal(sanitizedBoard.pages[0].items[0].tool, 'pen', 'unknown drawing tools should be normalized');
+    assert.equal(sanitizedBoard.pages[0].items[0].points[0].x, 1400, 'board coordinates should be clamped');
+    assert.equal(sanitizedBoard.pages[0].backgroundData, null, 'non-image board backgrounds should be discarded');
+    console.log('PASS: imported whiteboard data is sanitized before storage');
     await recoveryContext.close();
+
+    const storageContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const storagePage = await storageContext.newPage();
+    storagePage.on('pageerror', error => errors.push(error.message));
+    await storagePage.goto('http://127.0.0.1:4174/study/index.html', { waitUntil: 'load' });
+    await storagePage.locator('[data-view="materials"]').first().click();
+    for (let i = 0; i < 6; i++) {
+      await storagePage.locator('#fileInput').setInputFiles({
+        name: 'storage-test-' + i + '.txt', mimeType: 'text/plain', buffer: Buffer.from('x'.repeat(180000))
+      });
+      await storagePage.waitForFunction(() => document.querySelector('#toast')?.classList.contains('show') || JSON.parse(localStorage.getItem('mushaghibi.study.v1') || '{}').materials?.length >= 1);
+    }
+    const storageState = await storagePage.evaluate(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')));
+    assert.equal(storageState.materials.length, 5, 'the sixth file should be rejected at the aggregate text limit');
+    assert.equal(storageState.materials.reduce((sum, item) => sum + item.text.length, 0), 900000);
+    assert.deepEqual(errors, [], 'storage boundary handling must not create browser errors');
+    console.log('PASS: cumulative material storage limit prevents quota overflow');
+    await storageContext.close();
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
