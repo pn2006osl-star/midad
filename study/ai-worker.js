@@ -114,8 +114,8 @@ export default {
 
     if (cloudflareAI) {
       try {
-        // One Cloudflare-hosted model handles both text and multimodal whiteboard requests.
-        const result = await env.AI.run("@cf/qwen/qwen3.8-27b", {
+        // Gemma 4 handles Arabic text, handwriting and multimodal whiteboard requests, with lower neuron usage for the free daily quota.
+        const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
           messages,
           temperature: mode === "quiz" || mode === "flashcards" || mode === "whiteboard" ? 0.2 : 0.45,
           max_completion_tokens: mode === "whiteboard" ? 2200 : 3000,
