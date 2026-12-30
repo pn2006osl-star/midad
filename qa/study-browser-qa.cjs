@@ -192,6 +192,10 @@ async function readNotebook(page) {
       buffer: imageBuffer
     });
     await page.waitForFunction(async () => {
+      const archive = await window.MushaghibiLesson.exportHistory();
+      return archive.some(record => record.title.includes('راجع خطوات الحل') && record.boardData.pages.length === 2 && !!record.boardData.pages[1].backgroundData);
+    });
+    await page.waitForFunction(async () => {
       const r = indexedDB.open('mushaghibi-study', 1);
       const db = await new Promise(resolve => { r.onsuccess = () => resolve(r.result); });
       const value = await new Promise(resolve => {
