@@ -1,8 +1,9 @@
 const corsFor = (origin, env) => {
-  const allowed = env.ALLOWED_ORIGIN || "*";
-  const ok = allowed === "*" || origin === allowed;
+  // Fail closed: explicitly configure the exact website origin in Worker settings.
+  const allowed = String(env.ALLOWED_ORIGIN || "").replace(/\/$/, "");
+  const ok = Boolean(allowed) && origin === allowed;
   return {
-    "Access-Control-Allow-Origin": allowed === "*" ? "*" : (ok ? allowed : "null"),
+    "Access-Control-Allow-Origin": ok ? allowed : "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "86400",
