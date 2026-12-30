@@ -106,7 +106,7 @@ function makeRequest({ method = 'POST', body = {}, token = 'test-access-token', 
   assert.equal(cloudflareVision.status, 200, 'Cloudflare Workers AI should work without a paid provider API key or app token');
   assert.match((await cloudflareVision.json()).reply, /شرح مجاني من Cloudflare/);
   assert.equal(cloudflareCalls.length, 1);
-  assert.equal(cloudflareCalls[0].model, '@cf/qwen/qwen3.8-27b');
+  assert.equal(cloudflareCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
   const cfMessage = cloudflareCalls[0].input.messages.at(-1);
   assert.ok(Array.isArray(cfMessage.content));
   assert.equal(cfMessage.content.filter(part => part.type === 'image_url').length, 2, 'Cloudflare AI receives the board and attached images together');
