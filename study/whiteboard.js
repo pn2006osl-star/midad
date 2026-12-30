@@ -129,7 +129,7 @@
         if (documentData) await writeDocument(documentData);
       }
       if (documentData && Array.isArray(documentData.pages) && documentData.pages.length) {
-        pages = documentData.pages.slice(0, MAX_PAGES).map((p, i) => ({
+        pages = documentData.pages.filter(p => p && typeof p === "object" && !Array.isArray(p)).slice(0, MAX_PAGES).map((p, i) => ({
           id: String(p.id || uid()),
           title: String(p.title || ("صفحة " + (i + 1))).slice(0, 80),
           items: Array.isArray(p.items) ? p.items.slice(-1200).map(sanitizeBoardItem).filter(Boolean) : [],
@@ -140,7 +140,7 @@
     } catch (error) {
       setResponse("تعذر فتح التخزين المحلي المتقدم. سيحاول التطبيق استخدام التخزين الاحتياطي: " + error.message);
       const old = readLegacy();
-      if (old && Array.isArray(old.pages)) pages = old.pages.slice(0, MAX_PAGES).map((p, i) => ({
+      if (old && Array.isArray(old.pages)) pages = old.pages.filter(p => p && typeof p === "object" && !Array.isArray(p)).slice(0, MAX_PAGES).map((p, i) => ({
         id: String(p.id || uid()), title: String(p.title || ("صفحة " + (i + 1))).slice(0, 80),
         items: Array.isArray(p.items) ? p.items.slice(-1200).map(sanitizeBoardItem).filter(Boolean) : [],
         backgroundData: safeBackground(p.backgroundData)
@@ -642,7 +642,9 @@
   async function importDocument(documentData) {
     if (!documentData || !Array.isArray(documentData.pages) || !documentData.pages.length) throw new Error("نسخة السبورة الاحتياطية غير صالحة.");
     if (JSON.stringify(documentData).length > 12000000) throw new Error("حجم دفتر السبورة أكبر من الحد المسموح للاستيراد.");
-    pages = documentData.pages.slice(0, MAX_PAGES).map((page, index) => ({
+    const validPages = documentData.pages.filter(page => page && typeof page === "object" && !Array.isArray(page)).slice(0, MAX_PAGES);
+    if (!validPages.length) throw new Error("لا توجد صفحات صالحة في النسخة الاحتياطية.");
+    pages = validPages.map((page, index) => ({
       id: String(page.id || uid()),
       title: String(page.title || ("صفحة " + (index + 1))).slice(0, 80),
       backgroundData: safeBackground(page.backgroundData),
