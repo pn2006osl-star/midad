@@ -28,3 +28,5 @@ jobs:
         run: node qa/midad-browser-qa.cjs
       - name: Run Mushaghibi study app browser tests
         run: node qa/study-browser-qa.cjs
+      - name: Run Mushaghibi AI worker tests
+        run: node qa/study-worker-qa.cjs
