@@ -20,6 +20,7 @@
   let ctx = null;
   let initializedCanvas = null;
   let activeTool = "pen";
+  let drawingEnabled = true;
   let activeColor = "#26343c";
   let activeWidth = 6;
   let currentStroke = null;
@@ -328,6 +329,7 @@
   }
 
   function onPointerDown(event) {
+    if (!drawingEnabled) return;
     if (!hydrated) { setStatus("جاري تحميل دفتر السبورة..."); return; }
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
@@ -615,6 +617,15 @@
     else activatePage(pageIndex, false);
   }
 
+  function setDrawingMode(enabled) {
+    drawingEnabled = !!enabled;
+    if (canvas) {
+      canvas.style.cursor = drawingEnabled ? "crosshair" : "grab";
+      canvas.style.touchAction = drawingEnabled ? "none" : "pan-y";
+    }
+    return drawingEnabled;
+  }
+
   function drawAI(shapes) {
     const allowed = ["text", "line", "arrow", "rect", "circle"];
     (Array.isArray(shapes) ? shapes.slice(0, 35) : []).forEach(shape => {
@@ -685,6 +696,7 @@
     markup: markup,
     init: bind,
     drawAI: drawAI,
+    setDrawingMode: setDrawingMode,
     clearAI: clearAI,
     exportPdf: exportPdf,
     setResponse: setResponse,
