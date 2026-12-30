@@ -465,7 +465,9 @@
     const el = event.target.closest("[data-lesson-action]");
     if (!el) return;
     const action = el.dataset.lessonAction;
-    if (action === "close-history") document.getElementById("wb-history-modal")?.classList.remove("open");
+    if (action === "history") showHistory();
+    else if (action === "new-board") await newBoard();
+    else if (action === "close-history") document.getElementById("wb-history-modal")?.classList.remove("open");
     else if (action === "open-board") {
       try { await openBoard(el.dataset.id); } catch (error) { setNarration("تعذر فتح الدرس: " + error.message); }
     } else if (action === "delete-board" && confirm("تحذف هذا الدرس المحفوظ نهائياً؟")) {
