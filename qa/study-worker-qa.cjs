@@ -85,6 +85,33 @@ function makeRequest({ method = 'POST', body = {}, token = 'test-access-token', 
 
   console.log('PASS: AI worker rejects invalid tokens, origins and oversized requests');
   console.log('PASS: AI worker forwards whiteboard images to vision models without exposing provider key');
+  const cloudflareCalls = [];
+  const cloudflareEnv = {
+    ALLOWED_ORIGIN: 'https://student.example',
+    AI: {
+      run: async (model, input) => {
+        cloudflareCalls.push({ model, input });
+        return { response: JSON.stringify({ speech: 'شرح مجاني من Cloudflare', steps: [] }) };
+      }
+    }
+  };
+  const cloudflareVision = await worker.fetch(makeRequest({
+    token: '',
+    body: {
+      mode: 'whiteboard',
+      message: 'اشرح ما كتبته.',
+      images: ['data:image/jpeg;base64,AAAA', 'data:image/png;base64,BBBB']
+    }
+  }), cloudflareEnv);
+  assert.equal(cloudflareVision.status, 200, 'Cloudflare Workers AI should work without a paid provider API key or app token');
+  assert.match((await cloudflareVision.json()).reply, /شرح مجاني من Cloudflare/);
+  assert.equal(cloudflareCalls.length, 1);
+  assert.equal(cloudflareCalls[0].model, '@cf/qwen/qwen3.8-27b');
+  const cfMessage = cloudflareCalls[0].input.messages.at(-1);
+  assert.ok(Array.isArray(cfMessage.content));
+  assert.equal(cfMessage.content.filter(part => part.type === 'image_url').length, 2, 'Cloudflare AI receives the board and attached images together');
+  console.log('PASS: Cloudflare Workers AI handles text and multiple whiteboard images without an OpenAI API key');
+
   console.log('ALL MUSHAGHIBI AI WORKER QA TESTS PASSED');
 })().catch(error => {
   console.error(error);
