@@ -48,12 +48,15 @@ export default {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
     if (cors["Access-Control-Allow-Origin"] === "null") return json({ error: "Origin not allowed" }, 403, cors);
 
-    if (!env.APP_ACCESS_TOKEN) return json({ error: "Worker setup is incomplete: APP_ACCESS_TOKEN is missing." }, 503, cors);
-    const authorization = request.headers.get("Authorization") || "";
-    const token = authorization.replace(/^Bearer\s+/i, "");
-    if (!safeEqual(token, env.APP_ACCESS_TOKEN)) return json({ error: "رمز الوصول غير صحيح." }, 401, cors);
+    const cloudflareAI = Boolean(env.AI && typeof env.AI.run === "function");
+    if (!cloudflareAI && !env.APP_ACCESS_TOKEN) return json({ error: "Worker setup is incomplete: APP_ACCESS_TOKEN is missing." }, 503, cors);
+    if (env.APP_ACCESS_TOKEN) {
+      const authorization = request.headers.get("Authorization") || "";
+      const token = authorization.replace(/^Bearer\\s+/i, "");
+      if (!safeEqual(token, env.APP_ACCESS_TOKEN)) return json({ error: "رمز الوصول غير صحيح." }, 401, cors);
+    }
 
-    if (!env.AI_API_KEY || !env.AI_MODEL) {
+    if (!cloudflareAI && (!env.AI_API_KEY || !env.AI_MODEL)) {
       return json({ error: "Worker setup is incomplete: add AI_API_KEY and AI_MODEL as secrets/variables." }, 503, cors);
     }
 
@@ -107,6 +110,30 @@ export default {
       messages.push({ role: "user", content });
     } else {
       messages.push({ role: "user", content: userContent });
+    }
+
+    if (cloudflareAI) {
+      try {
+        // One Cloudflare-hosted model handles both text and multimodal whiteboard requests.
+        const result = await env.AI.run("@cf/qwen/qwen3.8-27b", {
+          messages,
+          temperature: mode === "quiz" || mode === "flashcards" || mode === "whiteboard" ? 0.2 : 0.45,
+          max_completion_tokens: mode === "whiteboard" ? 2200 : 3000,
+          reasoning_effort: "low"
+        });
+        const reply = typeof result === "string"
+          ? result
+          : result && (result.response || result.output_text ||
+            (result.choices && result.choices[0] && result.choices[0].message && result.choices[0].message.content));
+        if (!reply) return json({ error: "لم يرجع نموذج Cloudflare AI نصاً." }, 502, cors);
+        return json({ reply: String(reply) }, 200, cors);
+      } catch (error) {
+        const detail = String(error && error.message || "");
+        if (/quota|neuron|daily limit|rate limit|exceed/i.test(detail)) {
+          return json({ error: "وصلت إلى الحصة المجانية اليومية للذكاء الاصطناعي. جرّب بعد تجدد الحصة اليومية." }, 429, cors);
+        }
+        return json({ error: "تعذر تشغيل نموذج Cloudflare AI حالياً. أعد المحاولة لاحقاً." }, 502, cors);
+      }
     }
 
     const base = String(env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
