@@ -13,7 +13,7 @@
 
   let dbPromise, active = { id: newId(), title: "درس جديد", messages: [] };
   let attachments = [], steps = [], stepIndex = -1, rate = 1, muted = false, paused = false;
-  let utterance = null, silentTimer = null, saveTimer = null, recognition = null, wiredRoot = null;
+  let utterance = null, silentTimer = null, saveTimer = null, recognition = null, wiredRoot = null, savingArchive = false;
 
   function newId() { return "lesson-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]); }
@@ -80,7 +80,9 @@
     for (const id of removeIds) await remove(id);
   }
   async function saveActive() {
-    const data = compactBoard(await board.exportData());
+    savingArchive = true;
+    let data;
+    try { data = compactBoard(await board.exportData()); } finally { savingArchive = false; }
     const record = {
       id: active.id, title: String(active.title || "درس بدون عنوان").slice(0, 110),
       prompt: String(active.prompt || "").slice(0, 700),
@@ -455,7 +457,7 @@
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") document.getElementById("wb-history-modal")?.classList.remove("open");
   });
-  window.addEventListener("mushaghibi:board-changed", queueSave);
+  window.addEventListener("mushaghibi:board-changed", () => { if (!savingArchive) queueSave(); });
   window.addEventListener("mushaghibi:board-question", event => {
     const prompt = String(event.detail && event.detail.prompt || "").trim();
     if (prompt) {
