@@ -30,7 +30,7 @@
 
 ## ربط المعلّم الذكي
 
-الخيار المجاني الافتراضي يستخدم Cloudflare Workers Free مع Workers AI. لا يتطلب مفتاح OpenAI API أو بطاقة دفع للبدء على الخطة المجانية، لكنه محدود بحصة يومية. راجع `CLOUDFLARE_FREE_SETUP.md` لخطوات ربط GitHub ونشر Worker من لوحة Cloudflare. النموذج الافتراضي `@cf/qwen/qwen3.8-27b` يستقبل النص والصور من السبورة عبر AI binding. عند انتهاء حصة 10,000 Neurons اليومية، تتوقف طلبات AI حتى تجدد الحصة.
+الخيار المجاني الافتراضي يستخدم Cloudflare Workers Free مع Workers AI. لا يتطلب مفتاح OpenAI API أو بطاقة دفع للبدء على الخطة المجانية، لكنه محدود بحصة يومية. راجع `CLOUDFLARE_FREE_SETUP.md` لخطوات ربط GitHub ونشر Worker من لوحة Cloudflare. النموذج الافتراضي `@cf/google/gemma-4-26b-a4b-it` يستقبل النص والصور من السبورة عبر AI binding. عند انتهاء حصة 10,000 Neurons اليومية، تتوقف طلبات AI حتى تجدد الحصة.
 
 يمكن إبقاء مسار مزود OpenAI المتوافق القديم اختيارياً بإعداد `AI_API_KEY` و`AI_MODEL` على Worker؛ لكنه ليس مطلوباً للإعداد المجاني. لا تشارك API Tokens أو أسرار الخادم.
 
