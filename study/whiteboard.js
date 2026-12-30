@@ -494,7 +494,7 @@
       out.height = Math.round(HEIGHT * scale);
       out.getContext("2d").drawImage(canvas, 0, 0, out.width, out.height);
       data = out.toDataURL("image/jpeg", .56);
-      if (data.length <= 620000) break;
+      if (data.length <= 320000) break;
       scale *= .78;
     } while (scale > .35);
     return data;
