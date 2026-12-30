@@ -86,6 +86,40 @@
     return null;
   }
 
+  function sanitizeBoardItem(item) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const clamp = (value, min, max, fallback) => {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+    };
+    if (item.kind === "stroke") {
+      const points = Array.isArray(item.points) ? item.points.slice(0, 5000).map(point => ({
+        x: clamp(point && point.x, 0, WIDTH, 0),
+        y: clamp(point && point.y, 0, HEIGHT, 0)
+      })) : [];
+      if (!points.length) return null;
+      const tool = ["pen", "eraser", "highlighter"].includes(item.tool) ? item.tool : "pen";
+      const color = /^#[0-9a-f]{3,8}$/i.test(String(item.color || "")) ? item.color : "#26343c";
+      return { kind: "stroke", tool, color, width: clamp(item.width, 1, 40, 6), points };
+    }
+    if (item.kind === "shape" && ["text", "line", "arrow", "rect", "circle"].includes(item.type)) {
+      return {
+        kind: "shape", type: item.type,
+        x: clamp(item.x, 0, 100, 0), y: clamp(item.y, 0, 100, 0),
+        x2: clamp(item.x2, 0, 100, 0), y2: clamp(item.y2, 0, 100, 0),
+        w: clamp(item.w, 0, 100, 20), h: clamp(item.h, 0, 100, 12), r: clamp(item.r, 0, 100, 5),
+        text: String(item.text || "").slice(0, 350),
+        color: /^#[0-9a-f]{3,8}$/i.test(String(item.color || "")) ? item.color : "#267d78",
+        size: clamp(item.size, 14, 52, 24), width: clamp(item.width, 2, 12, 3)
+      };
+    }
+    return null;
+  }
+
+  function safeBackground(value) {
+    return typeof value === "string" && value.length <= 1800000 && /^data:image\/(jpeg|png|webp);base64,/i.test(value) ? value : null;
+  }
+
   async function hydrate() {
     if (hydrated) return;
     try {
@@ -98,8 +132,8 @@
         pages = documentData.pages.slice(0, MAX_PAGES).map((p, i) => ({
           id: String(p.id || uid()),
           title: String(p.title || ("صفحة " + (i + 1))).slice(0, 80),
-          items: Array.isArray(p.items) ? p.items.slice(-1200) : [],
-          backgroundData: typeof p.backgroundData === "string" ? p.backgroundData : null
+          items: Array.isArray(p.items) ? p.items.slice(-1200).map(sanitizeBoardItem).filter(Boolean) : [],
+          backgroundData: safeBackground(p.backgroundData)
         }));
         pageIndex = Math.max(0, Math.min(pages.length - 1, Number(documentData.pageIndex) || 0));
       }
@@ -372,6 +406,8 @@
   }
 
   async function normalizeImage(file) {
+    if (!file || !file.type || !file.type.startsWith("image/")) throw new Error("اختر ملف صورة صالحاً.");
+    if (file.size > 15 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 15 MB.");
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
@@ -398,6 +434,7 @@
 
   async function importPdf(file) {
     if (!file || !(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) { setResponse("اختر ملف PDF."); return; }
+    if (file.size > 40 * 1024 * 1024) throw new Error("حجم ملف PDF أكبر من 40 MB.");
     if (pages.length >= MAX_PAGES) throw new Error("وصلت إلى الحد الأقصى لصفحات الدفتر.");
     if (!window.pdfjsLib) {
       await new Promise((resolve, reject) => {
@@ -600,11 +637,12 @@
 
   async function importDocument(documentData) {
     if (!documentData || !Array.isArray(documentData.pages) || !documentData.pages.length) throw new Error("نسخة السبورة الاحتياطية غير صالحة.");
+    if (JSON.stringify(documentData).length > 12000000) throw new Error("حجم دفتر السبورة أكبر من الحد المسموح للاستيراد.");
     pages = documentData.pages.slice(0, MAX_PAGES).map((page, index) => ({
       id: String(page.id || uid()),
       title: String(page.title || ("صفحة " + (index + 1))).slice(0, 80),
-      backgroundData: typeof page.backgroundData === "string" && /^data:image\/(jpeg|png|webp);base64,/i.test(page.backgroundData) ? page.backgroundData : null,
-      items: Array.isArray(page.items) ? page.items.slice(0, 1200) : []
+      backgroundData: safeBackground(page.backgroundData),
+      items: Array.isArray(page.items) ? page.items.slice(0, 1200).map(sanitizeBoardItem).filter(Boolean) : []
     }));
     pageIndex = Math.max(0, Math.min(pages.length - 1, Number(documentData.pageIndex) || 0));
     await activatePage(pageIndex, false);
