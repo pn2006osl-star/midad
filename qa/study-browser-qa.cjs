@@ -208,13 +208,13 @@ async function readNotebook(page) {
     assert.equal(notebook.pages.length, 2, 'multiple pages should persist across reload');
     assert.ok(notebook.pages[0].items.some(item => item.kind === 'shape'), 'AI annotation should persist');
     assert.ok(notebook.pages[1].backgroundData, 'image background should persist');
-    await page.locator('[data-lesson-action="history"]').click();
+    await page.locator('[data-lesson-action="history"]').first().click();
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
-    await page.locator('[data-lesson-action="new-board"]').click();
+    await page.locator('[data-lesson-action="new-board"]').first().click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
-    await page.locator('[data-lesson-action="history"]').click();
+    await page.locator('[data-lesson-action="history"]').first().click();
     await page.locator('#wb-history-search').fill('راجع خطوات الحل');
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
