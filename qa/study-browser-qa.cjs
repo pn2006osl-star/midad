@@ -326,6 +326,11 @@ async function readNotebook(page) {
     assert.equal(sanitizedBoard.pages[0].items[0].tool, 'pen', 'unknown drawing tools should be normalized');
     assert.equal(sanitizedBoard.pages[0].items[0].points[0].x, 1400, 'board coordinates should be clamped');
     assert.equal(sanitizedBoard.pages[0].backgroundData, null, 'non-image board backgrounds should be discarded');
+    await recoveryPage.evaluate(async () => { await window.MushaghibiLesson.clearHistory(); await window.MushaghibiBoard.reset(); });
+    await recoveryPage.locator('[data-lesson-action="history"]').click();
+    await recoveryPage.waitForFunction(() => document.querySelector('#wb-history-list')?.textContent.includes('ما عندك دروس محفوظة'));
+    assert.equal(await recoveryPage.evaluate(async () => (await window.MushaghibiLesson.exportHistory()).length), 0, 'clear history must remove archived lessons');
+    console.log('PASS: clearing lesson history removes archived boards without recreating a blank record');
     console.log('PASS: imported whiteboard data is sanitized before storage');
     await recoveryContext.close();
 
