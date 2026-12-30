@@ -546,6 +546,6 @@
     save: saveActive,
     showHistory,
     setNarration,
-    getState: () => ({ stepIndex, totalSteps: steps.length, rate, muted, paused, openingBoard, title: active.title })
+    getState: () => ({ id: active.id, stepIndex, totalSteps: steps.length, rate, muted, paused, openingBoard, title: active.title })
   };
 })();
