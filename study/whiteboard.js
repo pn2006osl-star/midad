@@ -110,7 +110,7 @@
         w: clamp(item.w, 0, 100, 20), h: clamp(item.h, 0, 100, 12), r: clamp(item.r, 0, 100, 5),
         text: String(item.text || "").slice(0, 350),
         color: /^#[0-9a-f]{3,8}$/i.test(String(item.color || "")) ? item.color : "#267d78",
-        size: clamp(item.size, 14, 52, 24), width: clamp(item.width, 2, 12, 3)
+        size: clamp(item.size, 14, 52, 24), width: clamp(item.width, 2, 12, 3), aiGenerated: !!item.aiGenerated
       };
     }
     return null;
@@ -161,6 +161,7 @@
       try {
         await writeDocument(documentData);
         setStatus("تم الحفظ تلقائياً · " + pages.length + " صفحة");
+        window.dispatchEvent(new CustomEvent("mushaghibi:board-changed", { detail: { updatedAt: documentData.updatedAt } }));
       } catch (error) {
         try {
           localStorage.setItem(LEGACY_KEY, JSON.stringify(documentData));
@@ -501,11 +502,12 @@
 
   function ask() {
     const question = (document.getElementById("boardQuestion") || {}).value || "";
-    if (!items.length && !background && !question.trim()) { setResponse("ارسم مسألة أو اكتب سؤالك أولاً."); return; }
+    const pendingImages = window.MushaghibiLesson && window.MushaghibiLesson.getPendingImages ? window.MushaghibiLesson.getPendingImages() : [];
+    if (!items.length && !background && !question.trim() && !pendingImages.length) { setResponse("ارسم مسألة أو اكتب سؤالك أو أرفق صورة أولاً."); return; }
     setResponse("أرسلنا لقطة الصفحة الحالية إلى المعلّم. انتظر تحليلها...");
     setStatus("جاري تحليل الصفحة الحالية...");
     window.dispatchEvent(new CustomEvent("mushaghibi:board-question", {
-      detail: { prompt: question.trim() || "اقرأ ما على السبورة، تحقق من خطوات الحل، علّق على الأخطاء، ثم أضف شرحاً مرئياً منظماً. أعد JSON كما في التعليمات.", imageData: snapshot(), pageTitle: currentPage() ? currentPage().title : "" }
+      detail: { prompt: question.trim() || "اقرأ ما على السبورة أو المرفقات، تحقق من خطوات الحل، ثم اشرح الحل خطوة بخطوة على اللوحة.", imageData: snapshot(), images: pendingImages, pageTitle: currentPage() ? currentPage().title : "" }
     }));
   }
 
@@ -627,10 +629,18 @@
         text: String(shape.text || "").slice(0, 350),
         color: color,
         size: Math.max(14, Math.min(52, Number(shape.size) || 24)),
-        width: Math.max(2, Math.min(12, Number(shape.width) || 3))
+        width: Math.max(2, Math.min(12, Number(shape.width) || 3)),
+        aiGenerated: true
       });
     });
     persist(); redraw();
+  }
+
+  function clearAI() {
+    items = items.filter(item => !item.aiGenerated);
+    syncCurrentPage();
+    persist();
+    redraw();
   }
 
   async function exportDocument() {
@@ -675,6 +685,8 @@
     markup: markup,
     init: bind,
     drawAI: drawAI,
+    clearAI: clearAI,
+    exportPdf: exportPdf,
     setResponse: setResponse,
     setStatus: setStatus,
     snapshot: snapshot,
