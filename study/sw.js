@@ -1,5 +1,5 @@
-const CACHE_NAME = "mushaghibi-study-v1";
-const CORE_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "mushaghibi-study-v2";
+const CORE_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./whiteboard.js"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)));
   self.skipWaiting();
