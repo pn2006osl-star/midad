@@ -222,6 +222,8 @@ async function readNotebook(page) {
     await page.locator('[data-lesson-action="history"]').first().click();
     await page.locator('#wb-history-search').fill('راجع خطوات الحل');
     await page.waitForFunction(() => document.querySelectorAll('#wb-history-list [data-lesson-action="open-board"]').length >= 1);
+    const beforeReopenArchive = await page.evaluate(async () => { const record = (await window.MushaghibiLesson.exportHistory()).find(r => r.title.includes('راجع خطوات الحل')); return { pages: record?.boardData?.pages?.length, pageIndex: record?.boardData?.pageIndex }; });
+    assert.equal(beforeReopenArchive.pages, 2, 'creating a new board must not overwrite the previous lesson archive: ' + JSON.stringify(beforeReopenArchive));
     await page.locator('#wb-history-list [data-lesson-action="open-board"]').first().click();
     await page.waitForFunction(() => window.MushaghibiLesson?.getState().title.includes('راجع خطوات الحل'));
     const reopenedBoardState = await page.evaluate(async () => ({ label: document.querySelector('#boardPageLabel')?.textContent, archive: (await window.MushaghibiLesson.exportHistory()).find(r => r.title.includes('راجع خطوات الحل'))?.boardData }));
