@@ -69,7 +69,7 @@ export default {
     const context = String(payload.context || "").slice(0, 50000);
     const mode = String(payload.mode || "chat");
     const imageData = typeof payload.imageData === "string" ? payload.imageData : "";
-    if (imageData && (!/^data:image\\/(jpeg|png|webp);base64,/i.test(imageData) || imageData.length > 650000)) {
+    if (imageData && (!/^data:image\/(jpeg|png|webp);base64,/i.test(imageData) || imageData.length > 650000)) {
       return json({ error: "صورة السبورة غير صالحة أو أكبر من الحجم المسموح." }, 400, cors);
     }
     if (!message && !context && !imageData) return json({ error: "اكتب سؤالاً أو أرفق مادة دراسية أولاً." }, 400, cors);
