@@ -12,7 +12,7 @@
   const rates = [1, 1.25, 1.5, 0.75];
 
   let dbPromise, active = { id: newId(), title: "درس جديد", messages: [] };
-  let attachments = [], steps = [], stepIndex = -1, rate = 1, muted = false, paused = false, drawingMode = true;
+  let attachments = [], steps = [], stepIndex = -1, rate = 1, muted = false, paused = false, drawingMode = true, openingBoard = false;
   let utterance = null, silentTimer = null, saveTimer = null, recognition = null, wiredRoot = null, savingArchive = false, suppressNextBoardChange = false;
 
   function newId() { return "lesson-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
@@ -350,19 +350,32 @@
     } catch (error) { list.innerHTML = '<div class="wb-history-empty">تعذر تحميل السجل: ' + esc(error.message) + '</div>'; }
   }
   async function openBoard(id) {
-    const record = (await allRecords()).find(r => r.id === id);
-    if (!record) return;
-    cancelSpeech();
-    const restoreData = JSON.parse(JSON.stringify(record.boardData));
-    if (Array.isArray(restoreData.pages) && restoreData.pages.length) restoreData.pageIndex = Math.max(0, restoreData.pages.length - 1);
-    await board.importData(restoreData);
-    active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [], steps: Array.isArray(record.steps) ? record.steps.slice(0, 8) : [] };
-    try { localStorage.setItem("mushaghibi-active-lesson-id", active.id); } catch (_) {}
-    steps = active.steps; stepIndex = steps.length ? 0 : -1; attachments = []; renderFiles(); updateTitle();
-    if (steps.length) showStep(0, false);
-    else setNarration(active.summary || active.prompt || "تم فتح الدرس المحفوظ. أضف سؤال متابعة.");
-    document.getElementById("wb-history-modal")?.classList.remove("open");
-    updateControls();
+    if (openingBoard) return;
+    openingBoard = true;
+    document.querySelectorAll('[data-lesson-action="new-board"]').forEach(button => { button.disabled = true; });
+    const status = document.getElementById("wb-save-state");
+    if (status) status.textContent = "جاري استرجاع الدرس...";
+    try {
+      const record = (await allRecords()).find(r => r.id === id);
+      if (!record) throw new Error("لم يتم العثور على الدرس المحفوظ.");
+      cancelSpeech();
+      const restoreData = JSON.parse(JSON.stringify(record.boardData));
+      if (Array.isArray(restoreData.pages) && restoreData.pages.length) restoreData.pageIndex = Math.max(0, restoreData.pages.length - 1);
+      await board.importData(restoreData);
+      active = { id: record.id, title: record.title || "درس محفوظ", prompt: record.prompt || "", summary: record.summary || "", messages: Array.isArray(record.messages) ? record.messages.slice(-16) : [], steps: Array.isArray(record.steps) ? record.steps.slice(0, 8) : [] };
+      try { localStorage.setItem("mushaghibi-active-lesson-id", active.id); } catch (_) {}
+      steps = active.steps; stepIndex = steps.length ? 0 : -1; attachments = []; renderFiles(); updateTitle();
+      if (steps.length) showStep(0, false);
+      else setNarration(active.summary || active.prompt || "تم فتح الدرس المحفوظ. أضف سؤال متابعة.");
+      document.getElementById("wb-history-modal")?.classList.remove("open");
+      updateControls();
+      await saveActive();
+      if (status) status.textContent = "تم استرجاع الدرس وحفظه";
+    } finally {
+      openingBoard = false;
+      document.querySelectorAll('[data-lesson-action="new-board"]').forEach(button => { button.disabled = false; });
+      updateControls();
+    }
   }
   async function newBoard() {
     try { await saveActive(); } catch (_) {}
@@ -533,6 +546,6 @@
     save: saveActive,
     showHistory,
     setNarration,
-    getState: () => ({ stepIndex, totalSteps: steps.length, rate, muted, paused, title: active.title })
+    getState: () => ({ stepIndex, totalSteps: steps.length, rate, muted, paused, openingBoard, title: active.title })
   };
 })();
