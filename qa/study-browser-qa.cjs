@@ -118,7 +118,7 @@ async function readNotebook(page) {
 
     await page.locator('#mobileNav [data-view="whiteboard"]').click();
     await page.waitForFunction(() => !!document.querySelector('#studyBoard') && document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 1'));
-    await page.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة') || !!window.MushaghibiBoard);
+    await page.waitForFunction(() => document.querySelector('#boardStatus')?.textContent.includes('تم تحميل السبورة'));
     const canvas = page.locator('#studyBoard');
     const box = await canvas.boundingBox();
     await page.mouse.move(box.x + 28, box.y + 35);
@@ -182,7 +182,7 @@ async function readNotebook(page) {
 
     await page.locator('[data-board-action="prevPage"]').click();
     await page.waitForFunction(() => document.querySelector('#boardPageLabel')?.textContent.includes('صفحة 1 من 2'));
-    await page.locator('[data-view="materials"]').click();
+    await page.locator('#mobileNav [data-view="materials"]').click();
     await page.locator('#fileInput').setInputFiles({
       name: 'lesson.txt',
       mimeType: 'text/plain',
@@ -193,7 +193,8 @@ async function readNotebook(page) {
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('mushaghibi.study.v1')).cards.length >= 2);
     console.log('PASS: text upload extraction and AI-generated flashcards');
 
-    await page.locator('[data-view="quiz"]').click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('.sidebar [data-view="quiz"]').click();
     await page.locator('#quizMaterial').selectOption({ label: 'lesson.txt' });
     await page.locator('[data-action="startQuiz"]').click();
     await page.waitForFunction(() => document.querySelector('.quiz-question')?.textContent.includes('أي خيار'));
@@ -204,7 +205,7 @@ async function readNotebook(page) {
     assert.match(await page.locator('.quiz-question').textContent(), /سؤال ثانٍ/);
     console.log('PASS: generated quiz, answer reveal, score selection and next question');
 
-    await page.locator('[data-view="plan"]').click();
+    await page.locator('.sidebar [data-view="plan"]').click();
     const exam = new Date();
     exam.setDate(exam.getDate() + 3);
     const examDate = [exam.getFullYear(), String(exam.getMonth() + 1).padStart(2, '0'), String(exam.getDate()).padStart(2, '0')].join('-');
@@ -216,12 +217,10 @@ async function readNotebook(page) {
     assert.ok(taskTitles.includes('الفصل الأول') && taskTitles.includes('الفصل الرابع'));
     console.log('PASS: study plan distributes distinct topics over the exam period');
 
-    await page.locator('[data-view="settings"]').click();
+    await page.locator('.sidebar [data-view="settings"]').click();
+    const downloadPromise = page.waitForEvent('download');
     await page.locator('[data-action="exportData"]').click();
-    const download = await Promise.race([
-      page.waitForEvent('download'),
-      page.waitForTimeout(1500).then(() => null)
-    ]);
+    const download = await Promise.race([downloadPromise, page.waitForTimeout(3000).then(() => null)]);
     assert.ok(download, 'backup export should trigger download');
     const backupPath = await download.path();
     const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
